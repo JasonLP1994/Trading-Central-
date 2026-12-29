@@ -22,8 +22,29 @@ Jason dropped three setups and renamed the two that passed. Everything below and
 | dropped | B | Sweep and reversal | Too few trades; taken out of the demo bot in rules v7 |
 | dropped | D | Overnight hold | Failed |
 
-## Trying" in c['input'].get('command',''): src=c['input']['command']
-new=src.split("t=t.replace(a,'''",1)[1].split("## Demo bot, rules v7: does it do what was tested? (29 December 2026)
+## Trying to improve A, B, C and D (29 December 2026)
+Rules, choices and exam were saved before each result: `data_tools/improve_four.py`. After costs. Nothing was adopted.
+1. **Single changes, 2018 to 2026 (30 new versions):** none beat its original in both periods.
+2. **The whole bot with a daily trend filter:** the filter on A and B did best on practice prices, +217.6R against +166.0R for the originals.
+3. **The exam, 2010 to 2017, one run: FAILED.** With the filter the bot made -25.2R. Both filtered setups did worse than their originals.
+
+**The bigger finding: the original four-setup bot also lost on 2010 to 2017.** A, B and C had never been tested on those years.
+
+| | 2010 to 2017 | 2018 to 2023 | 2024 to 2026 | Worst drop in any period |
+|---|---|---|---|---|
+| A | -9.7R, FAIL | +37.5R | +5.4R | 43.5R |
+| B | -18.7R, FAIL | +68.1R | +33.3R | 50.8R |
+| C | +16.5R, FAIL (-2.3R without its best 5) | +50.3R | +22.7R | 26.1R |
+| D | +17.2R, narrow PASS (seen before) | +51.0R | +46.1R | 16.5R |
+| **Bot with A, B, C, D** | **-35.3R, FAIL** | +79.1R | +86.9R | **72.7R** |
+| Bot with C and D only | +35.4R | +99.0R | +70.4R | 34.5R |
+
+- The older research code gives -34.5R for the same bot, so this is not a program error. Without any costs it made only +41.9R in those years.
+- 2015 and 2016 did the damage. Calmer markets explain only part of it: days after a very calm fortnight (average daily move under 0.8%) lost 32R, but the liveliest days lost 48R too.
+- The row with C and D only was calculated AFTER seeing the exam. It is hindsight, not a test. It made a profit in 15 of 17 years; all four together in 13.
+- All free prices from November 2010 to November 2026 have now been used. A new idea for these setups can only be tested fairly on new prices, such as the demo account.
+
+## Demo bot, rules v7: does it do what was tested? (29 December 2026)
 This checks the program, not the setups: no rule was chosen or changed because of a result.
 - **The choice of trades**, 2,086 days from 2018 to 2026, with only the prices known at each moment: Setups A and B gave the same 1,028 and 1,845 entries as the tests. Setups C and D were the same on every day that has 14 whole days of prices close before it (the free prices have a hole in July 2023), except one D entry that came 2 minutes apart.
 - **The whole program** against a pretend OANDA that filled orders minute by minute, 120 random days: 117 days gave exactly the same trades, each within 0.01R. On two days the 0.5% risk limit refused a trade whose stop was too far away. On one day a 1-minute candle was missing and the bot skipped Setup D.
