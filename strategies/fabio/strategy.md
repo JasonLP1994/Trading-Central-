@@ -1,10 +1,12 @@
-# Fabio
+# Fabio: auction market strategy
 
 Status: draft
-Source: MISSING. Add a transcript to `research/transcripts/`, then use `strategy-extractor`.
+Source: [Chart Fanatics playbook](https://www.chartfanatics.com/strategies/auction-market-strategy). Rules are summarised in `RESEARCH_LOG.md`.
 
-No rules are written here yet, so that nothing is credited to Fabio that Fabio did not say.
+Used so far: the idea of asymmetric opportunities (compare reward and risk before entry) and waiting for a pullback after a failed breakout.
+Not coded: the volume-profile and aggression rules, because ordinary price bars do not contain that data.
 
 ## Open questions
-- Which Fabio is this (full name or channel), and which videos should we study?
-- Do the rules need order-flow data? Ordinary price bars do not contain it.
+- How low must volume be to count as a low-volume area?
+- How large must a trade be to count as aggression on NQ, and on MNQ?
+- Does targeting the centre of value beat our opposite-level target?

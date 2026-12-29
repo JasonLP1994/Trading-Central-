@@ -12,6 +12,7 @@ from bot.sessions import is_trading_day, trade_date, windows
 class Market:
     def __init__(self, data, config):
         self.label, self.bars, self.config = data.label, data.bars, config
+        self.memo = {}           # repeated setup calculations; holds only facts known at each bar
         self.step = timedelta(minutes=data.label.timeframe_minutes)
         self.days = [trade_date(b.time) for b in self.bars]
         self._indicators()

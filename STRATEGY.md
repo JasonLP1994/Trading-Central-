@@ -1,6 +1,6 @@
 # Strategy
 
-Everything here is a hypothesis to test, not a proven signal. Exact numbers live in `config/system.json`.
+Based on Jason's illustrated playbook, version 1.0 (December 2026). Everything here is a hypothesis to test, not a proven signal. Exact numbers live in `config/system.json`.
 `ASSUMPTION` marks a choice we made because no source gave one.
 
 ## Context
@@ -28,18 +28,21 @@ Measured on the last 20 finished 15-minute moves. **Efficiency** is the net move
 ## Setup A: Little RZY trend continuation
 **Status: partly built.** The basic geometry matches the written playbook, but parts are missing and it has not been checked against real marked charts. See `RESEARCH_LOG.md`.
 
-So the current version is called a stand-in, `trend_pullback_proxy`. It needs an IMBALANCE, a line through the last two swing lows of an up-trend, a touch and rejection of that line, and a target that projects the pullback's height beyond the high. Short trades mirror this. It can be backtested but **cannot** pass the checklist in paper trading.
+The playbook (page 6) also leaves its detection thresholds as a research task. So the current version is called a stand-in, `trend_pullback_proxy`. It needs an IMBALANCE, a line through the last two swing lows of an up-trend, a touch and rejection of that line, and a target that projects the pullback's height beyond the high. Short trades mirror this. It can be backtested but **cannot** pass the checklist in paper trading.
 
 ## Setup B: AMD reality pingback
-**Status: our own version, coded and awaiting real data.** It follows Candace Lau's playbook on the sweep, IFVG and stop, but differs on the entry, the chart timeframe and the Bollinger rule. See `RESEARCH_LOG.md`.
+**Status: coded from Jason's playbook (pages 7 and 8), awaiting real data.**
 
 1. **Accumulation:** a known session level holds liquidity.
-2. **Manipulation:** price trades beyond the level within the last 6 bars and stretches outside the Bollinger Band.
-3. **Distribution:** price closes back inside, with a strong candle (body at least 0.6 of the average range) and a close through an opposing fair value gap (IFVG).
-4. **Stop:** 4 ticks beyond the furthest point of the sweep.
-5. **Target:** the nearest of the Bollinger middle, VWAP or an opposite level that offers at least 2:1 (ASSUMPTION). This can skip a nearer obstacle, so it needs testing.
+2. **Manipulation:** price trades beyond the level within the last 6 bars and stretches outside the Bollinger Band. No entry yet.
+3. **Distribution:** price closes back inside, with a strong candle (body at least 0.6 of the average range) and a candle-body close through the opposing fair value gap (IFVG).
+4. **Retest:** within 12 bars, a later candle dips into the inverted zone and closes back beyond it. A close through the far side, or a new extreme, cancels the setup.
+5. **Bookmap:** checked at the retest, not at the first spike.
+6. **Stop:** 4 ticks beyond the furthest point of the sweep.
+7. **Target:** the next opposite session level. This is fixed before the ratio is worked out. If it offers less than 2:1, there is no trade.
 
-It is refused against a clear IMBALANCE. A sweep alone is never an entry. A break of the last swing is recorded and tested as an extra filter.
+The bar counts, candle size and "newest gap" choice are ASSUMPTIONS. Bollinger middle, VWAP and nearest-reference targets are each tested as separate experiments.
+It is refused against a clear IMBALANCE. A structure shift (a close beyond the last swing) is recorded and tested as an extra filter, **not required yet: Jason to decide.**
 
 ## Seven-point checklist
 MACRO, SESSION, DIRECTION, REALITY, SETUP, BOOKMAP, RISK. Any FAIL rejects the trade; any WAIT holds it; all seven must PASS for a paper trade.
@@ -55,4 +58,7 @@ In backtests MACRO and BOOKMAP show NOT TESTED, because no honest historical rec
 The contract must match exactly. NQ and MNQ are never mixed.
 
 ## Not in the system yet
-Seasonality, 1-minute confirmation, daily structure, and Fabio's asymmetric opportunities (no source supplied).
+- Playbook pages 3 and 7: automatic drawing of a consolidation range, equal highs/lows and major support/resistance. Only session levels are used today.
+- 1-minute entries. The playbook keeps 5 minutes first and tests 1 minute separately later.
+- Fabio's volume-profile targets. The playbook keeps these separate from our VWAP and Bollinger references.
+- Seasonality and daily structure.

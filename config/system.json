@@ -18,7 +18,8 @@
   "setups": {
     "amd_reversal": {
       "enabled": true, "sweep_window_bars": 6, "displacement_atr": 0.6, "fvg_search_bars": 10,
-      "stop_buffer_ticks": 4, "required_confirmations": ["displacement", "ifvg"]
+      "stop_buffer_ticks": 4, "entry": "retest", "retest_window_bars": 12, "target_rule": "liquidity",
+      "required_confirmations": ["displacement", "ifvg"]
     },
     "trend_pullback_proxy": {
       "enabled": true, "verified_little_rzy_geometry": false,

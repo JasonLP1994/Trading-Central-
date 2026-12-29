@@ -7,6 +7,7 @@ Last updated: 29 December 2026.
 |---|---|---|
 | [Little RZY playbook, Marci Silfrain](https://www.chartfanatics.com/strategies/measured-move-trend-strategy) | **Yes** | Written rules |
 | [NQ liquidity sweep playbook, Candace Lau](https://www.chartfanatics.com/strategies/nq-liquidity-sweep-reversal-scalping-strategy) | **Yes** | Written rules |
+| [Auction market playbook, Fabio](https://www.chartfanatics.com/strategies/auction-market-strategy) | **Yes** | Written rules |
 | [Bookmap dot filtering](https://bookmap.com/learning-center/getting-started/volume/volume-dots-filtering) | Partly | Page text only; the lesson is a video behind a login |
 | Bollinger reality, youtu.be/AVVM-FyewLg | No | A search result links it to a Marci Silfrain interview |
 | Trading philosophy, youtu.be/tvERE-Beu2U | No | Nothing |
@@ -45,10 +46,23 @@ SOURCE: Chart Fanatics page above.
 | Part | Playbook | Ours |
 |---|---|---|
 | Sweep, gap close, stop beyond the sweep, 2:1 | Yes | Same |
-| Entry | Return into the gap | Next bar's open |
+| Entry | Return into the gap | Next bar's open after a retest candle closes |
 | Chart | 1-minute | 5-minute (Jason's choice) |
 | Bollinger overextension | Not mentioned | Required (Jason's idea) |
 | Higher-timeframe gaps, equal highs/lows | Yes | Not yet |
+
+### Fabio auction market: what the playbook says
+SOURCE: Chart Fanatics page above.
+
+- **Three things must align:** market state (balance or imbalance), location on the volume profile, and visible aggression in the order flow. If one is missing, no trade.
+- **Trend model** (New York): after a strong move out of balance, wait for a return to a low-volume area inside that move, then for aggression with the trend. Target: the previous balance's busiest price (POC).
+- **Mean reversion model** (the page says it works best in London): a breakout fails, price reclaims the balance, then pulls back. Skip the first move back. Enter on aggression. Target: the POC, without stretching to the far side.
+- **Risk:** 0.25% to 0.5% per trade, stop just beyond the aggressive trade, never widened.
+- The page claims markets stay in balance 70% of the time and typical ratios of 1:2.5 to 1:5. **Not verified.**
+- **MISSING for us:** volume at each price, which ordinary price bars do not contain, and objective definitions of "low volume" and "aggression".
+
+**What supports Jason's playbook:** wait for the pullback, need order-flow evidence, do not stretch the target.
+**Conflict to test:** Fabio exits at the centre of value, while our Setup B aims for the opposite session level.
 
 ### Bookmap dot filtering
 SOURCE: the page text. You can filter by trade size, aggressor or both. It changes the display, not the data.
@@ -90,4 +104,11 @@ Random prices have no edge, so results on them should average slightly below zer
 | Stand-in for A | long | 1,586 | -0.03 | 0.05 |
 | Stand-in for A | short | 1,469 | 0.01 | 0.06 |
 
+These figures are from rules v1. Rules v2 was checked on 24 random datasets and also showed no positive edge, but it trades so rarely that the check is weak.
+
 No sign of the engine peeking ahead. An automated test also checks that decisions stay the same when later bars arrive.
+
+## Finding: the playbook rules rarely allow a trade
+On random prices (6 datasets of 120 days), Setup B reached its retest about 219 times per dataset, but only about 2 passed every rule. The 2:1 minimum was the main reason: a stop beyond the sweep is far away compared with the target.
+
+This is fake data, so real markets may differ. Do not loosen a rule because of it. Measure it on real prices first, because 100 trades could take years at this rate.

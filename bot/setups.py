@@ -44,44 +44,90 @@ class _View:
         return [(j, self.sign * p) for j, p in self.m.confirmed(pivots, i, count)]
 
 
-def amd_reversal(market, i, config):
-    """Sweep of a known level, close back inside, then displacement and an inverse FVG."""
-    s, found = config["setups"]["amd_reversal"], []
-    tick = config["instruments"][market.label.instrument]["tick"]
-    start = i - s["sweep_window_bars"]
-    if start < 1 or market.atr[i] is None or market.days[start - 1] != market.days[i]:
+def _reversals(market, c, config):
+    """Swept levels that price has closed back inside of by bar `c`, with the evidence at that moment."""
+    s = config["setups"]["amd_reversal"]
+    key = c, s["sweep_window_bars"], s["fvg_search_bars"], s["displacement_atr"]
+    if key in market.memo:
+        return market.memo[key]
+    found = market.memo[key] = []
+    start = c - s["sweep_window_bars"]
+    if start < 1 or market.atr[c] is None or market.days[start - 1] != market.days[c]:
         return found
-    levels = market.levels(i)
     for side, kind in (("long", "low"), ("short", "high")):
         v = _View(market, side)
-        for name, (price, known) in levels.items():
+        for name, (price, known) in market.levels(c).items():
             level = v.sign * price
-            if not name.endswith(kind) or v.close(i) <= level:
+            if not name.endswith(kind) or v.close(c) <= level:
                 continue
-            broke = next((j for j in range(start, i + 1) if v.low(j) < level), None)
+            broke = next((j for j in range(start, c + 1) if v.low(j) < level), None)
             if broke is None or v.close(broke - 1) < level or market.bars[broke].time < known:
                 continue
-            extreme = min(range(broke, i + 1), key=v.low)
+            extreme = min(range(broke, c + 1), key=v.low)
             band = v.band(extreme)
-            shifts = [p for j, p in v.swing_highs(i, 5) if j < extreme]
-            evidence = {
+            shifts = [p for j, p in v.swing_highs(c, 5) if j < extreme]
+            # A fair value gap left by the fall: candle 1's low is above candle 3's high (k).
+            # It is inverted once a candle closes beyond its far side after the sweep's extreme.
+            zone = None
+            for k in range(c - 1, max(2, broke - s["fvg_search_bars"]) - 1, -1):   # ASSUMPTION: newest gap
+                bottom, top = v.high(k), v.low(k - 2)
+                if bottom < top and v.close(c) > bottom and \
+                        all(v.close(j) <= top for j in range(k, extreme + 1)) and \
+                        any(v.close(j) > top for j in range(max(k, extreme) + 1, c + 1)):
+                    zone = bottom, top
+                    break
+            found.append((side, name, price, extreme, zone, {
                 "overextended": band is not None and v.low(extreme) < band,
                 "displacement": any(v.close(j) - v.open(j) >= s["displacement_atr"] * market.atr[j]
-                                    for j in range(extreme, i + 1)),
-                # A gap left by the fall (high below the low two bars earlier) that price closes back through.
-                "ifvg": any(v.high(k) < v.low(k - 2) < v.close(i)
-                            for k in range(max(2, broke - s["fvg_search_bars"]), i)),
-                "structure_shift": bool(shifts) and v.close(i) > shifts[-1],
-            }
-            confirmed = all(evidence[c] for c in s["required_confirmations"])
-            targets = [("Bollinger middle", market.middle[i]), ("VWAP", market.vwap[i])]
-            targets += [(n, p) for n, (p, _) in levels.items() if not n.endswith(kind)]
-            ahead = sorted(((n, p) for n, p in targets if p is not None and v.sign * p > v.close(i)),
-                           key=lambda t: v.sign * t[1])
-            stop = v.sign * (v.low(extreme) - s["stop_buffer_ticks"] * tick)
-            found.append(Candidate("amd_reversal", side, i, stop, tuple(ahead), confirmed,
-                                   ("amd", side, name, market.days[i], confirmed),
-                                   f"swept {name} at {price:.2f}, closed back inside", evidence))
+                                    for j in range(extreme, c + 1)),
+                "ifvg": zone is not None,
+                "structure_shift": bool(shifts) and v.close(c) > shifts[-1]}))
+    return found
+
+
+def amd_reversal(market, i, config):
+    """Sweep, close back inside, displacement and IFVG, then a RETEST of the inverted zone.
+
+    The first spike is never the entry. A retest is a later candle that dips into the zone and closes
+    back beyond it. Without a zone (only in experiments) the swept level itself is retested.
+    """
+    s, found = config["setups"]["amd_reversal"], []
+    tick = config["instruments"][market.label.instrument]["tick"]
+    wait_for_retest = s["entry"] == "retest"
+
+    def add(side, name, price, extreme, evidence, confirmed, detail):
+        v, levels = _View(market, side), market.levels(i)
+        opposite = "high" if side == "long" else "low"
+        targets = [("Bollinger middle", market.middle[i]), ("VWAP", market.vwap[i])]
+        targets += [(n, p) for n, (p, _) in levels.items() if n.endswith(opposite)]
+        ahead = sorted(((n, p) for n, p in targets if p is not None and v.sign * p > v.close(i)),
+                       key=lambda t: v.sign * t[1])
+        found.append(Candidate("amd_reversal", side, i, v.sign * (v.low(extreme) - s["stop_buffer_ticks"] * tick),
+                               tuple(ahead), confirmed, ("amd", side, name, market.days[i], confirmed),
+                               f"swept {name} at {price:.2f}, closed back inside{detail}", evidence))
+
+    for side, name, price, extreme, zone, evidence in _reversals(market, i, config):
+        ready = all(evidence[c] for c in s["required_confirmations"])
+        add(side, name, price, extreme, evidence, ready and not wait_for_retest,
+            "; waiting for a retest" if ready and wait_for_retest else "")
+    if not wait_for_retest:
+        return found
+
+    done = set()
+    for c in range(max(1, i - s["retest_window_bars"]), i):
+        if market.days[c] != market.days[i]:
+            continue
+        for side, name, price, extreme, zone, evidence in _reversals(market, c, config):
+            if (side, name) in done or not all(evidence[x] for x in s["required_confirmations"]):
+                continue
+            v = _View(market, side)
+            level = v.sign * price
+            bottom, top = zone or (level, level)
+            held = all(v.low(j) > v.low(extreme) and v.close(j) >= bottom for j in range(c + 1, i + 1))
+            if held and v.low(i) <= top < v.close(i) and v.close(i) > level:
+                done.add((side, name))
+                add(side, name, price, extreme, evidence, True,
+                    ", retested the " + ("IFVG zone" if zone else "level"))
     return found
 
 

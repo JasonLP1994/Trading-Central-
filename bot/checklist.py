@@ -34,20 +34,32 @@ def plan_trade(market, broker, candidate, price, account):
     if (entry - candidate.stop) * sign <= 0:
         return FAIL, "price is already beyond the stop", None
     each = broker.risk_per_contract(entry, candidate.stop)
-    best = 0
-    # ASSUMPTION: use the nearest structural target that offers the minimum reward-to-risk.
-    for name, target in candidate.targets:
-        target = round(target / broker.tick) * broker.tick
-        ratio = ((target - entry) * sign * broker.point_value - 2 * broker.commission) / each
-        best = max(best, ratio)
-        if ratio >= r["min_reward_to_risk"]:
-            contracts = min(int(account.equity * r["risk_per_trade"] // each), r["max_contracts"])
-            if contracts < 1:
-                return FAIL, f"one contract risks ${each:.0f}, above the limit", None
-            return PASS, f"{ratio:.1f}:1 to {name}, {contracts} contract(s)", {
-                "entry": entry, "target": target, "target_name": name, "ratio": ratio,
-                "contracts": contracts, "risk": each * contracts}
-    return FAIL, f"best target offers {best:.1f}:1, need {r['min_reward_to_risk']:g}:1", None
+    # The target is chosen by a fixed rule BEFORE looking at the ratio, so a distant target is never
+    # picked just to improve it.
+    name, target = choose_target(market.config, candidate, entry, sign)
+    if target is None:
+        return FAIL, "no realistic target ahead", None
+    target = round(target / broker.tick) * broker.tick
+    ratio = ((target - entry) * sign * broker.point_value - 2 * broker.commission) / each
+    if ratio < r["min_reward_to_risk"]:
+        return FAIL, f"{name} offers {ratio:.1f}:1, need {r['min_reward_to_risk']:g}:1", None
+    contracts = min(int(account.equity * r["risk_per_trade"] // each), r["max_contracts"])
+    if contracts < 1:
+        return FAIL, f"one contract risks ${each:.0f}, above the limit", None
+    return PASS, f"{ratio:.1f}:1 to {name}, {contracts} contract(s)", {
+        "entry": entry, "target": target, "target_name": name, "ratio": ratio,
+        "contracts": contracts, "risk": each * contracts}
+
+
+def choose_target(config, candidate, entry, sign):
+    ahead = [(n, p) for n, p in candidate.targets if (p - entry) * sign > 0]
+    if candidate.setup == "amd_reversal":
+        rule = config["setups"]["amd_reversal"]["target_rule"]
+        references = {"Bollinger middle", "VWAP"}
+        allowed = {"nearest": lambda n: True, "bollinger": lambda n: n == "Bollinger middle",
+                   "vwap": lambda n: n == "VWAP", "liquidity": lambda n: n not in references}[rule]
+        ahead = [(n, p) for n, p in ahead if allowed(n)]
+    return ahead[0] if ahead else (None, None)
 
 
 def run(market, broker, candidate, account, evidence=None):

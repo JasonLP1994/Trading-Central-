@@ -11,12 +11,17 @@ EXPERIMENTS = {
     "break-even after 1R": {"risk.break_even_after_1r": True},
     "no DIRECTION check": {"disabled_checks": ["DIRECTION"]},
     "no REALITY check": {"disabled_checks": ["REALITY"]},
+    "enter without retest": {"setups.amd_reversal.entry": "inversion"},
+    "target Bollinger middle": {"setups.amd_reversal.target_rule": "bollinger"},
+    "target VWAP": {"setups.amd_reversal.target_rule": "vwap"},
+    "nearest target": {"setups.amd_reversal.target_rule": "nearest"},
     "no displacement": {"setups.amd_reversal.required_confirmations": ["ifvg"]},
     "no IFVG": {"setups.amd_reversal.required_confirmations": ["displacement"]},
     "add structure shift": {"setups.amd_reversal.required_confirmations":
                             ["displacement", "ifvg", "structure_shift"]},
 }
-AMD_ONLY = {"no displacement", "no IFVG", "add structure shift"}
+AMD_ONLY = {name for name, changes in EXPERIMENTS.items()
+            if any(path.startswith("setups.amd_reversal") for path in changes)}
 SETUPS = ("amd_reversal", "trend_pullback_proxy")
 
 

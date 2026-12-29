@@ -16,8 +16,10 @@ Read before working: `STRATEGY.md` (rules), `RISK_MANAGEMENT.md` (limits), `RESE
 
 ## Changing rules
 - Files listed in `RULE_FILES` (`bot/config.py`) control trades. After any change the system refuses to run until it is approved.
-- Explain the change and its evidence, get Jason's agreement, run the tests, then `python3 -m bot.main approve-rules --note "why"`. Never approve silently.
+- Explain the change and its evidence, get Jason's agreement, run `python3 -m bot.main approve-rules --note "why"`, then run the tests before committing. Never approve silently.
 - Add no new technique without a source and an independent test.
+- Jason's illustrated playbook (version 1.0, December 2026) is the authority on the method. `STRATEGY.md` records how each page is coded.
+- Never pick a target because it improves the ratio. The target rule is fixed before the ratio is known.
 - Never loosen a limit to improve a result.
 
 ## Honesty in testing

@@ -29,7 +29,8 @@ briefing and AI commentary: for reading only, with no path to an order
 1. **Sources:** transcripts of the four videos, then settle the MISSING items in `RESEARCH_LOG.md`.
 2. **Real history:** one to two years of MNQ or NQ 5-minute bars within a free allowance.
 3. **Little RZY:** add the strong first move, structure count and Bollinger location, then check it on marked examples.
-4. **Setup B:** test entering on the return into the gap, and 1-minute against 5-minute bars.
+4. **Setup B:** measure how often it trades on real prices, compare the target choices, then test 1-minute bars separately.
+   Add automatic range drawing (playbook page 7).
 5. **Forward paper trading:** build towards 100 simulated trades per setup, with notes.
 6. **Contract rolls:** detect joins in continuous data.
 7. **Briefing:** automatic economic calendar from an authorised source.

@@ -64,7 +64,7 @@ function journal(){const f=$('filter').value,rows=S.opportunities.filter(o=>!f||
  o.entry!=null?el('p',{textContent:`Entry ${num(o.entry)}, stop ${num(o.stop)}, target ${num(o.target)}, ${num(o.ratio,1)}:1, ${o.contracts} contract(s)`}):null,
  o.exit_reason?el('p',{textContent:'Outcome: '+o.exit_reason}):null,
  el('ol',{},...o.checks.map(c=>el('li',{},el('span',{className:'s '+c[1],textContent:`${c[0]}: ${c[1]}`}),' – '+c[2]))),
- el('form',{onsubmit:e=>{e.preventDefault();call('/api/note',{signal_id:o.signal_id,lesson:lesson.value,rules_followed:rules.value,screenshot:shot.value})}},field('Rules followed or broken',rules),field('Lesson learned',lesson),field('Screenshot file',shot),el('button',{textContent:'Save note'})));
+ el('form',{onsubmit:e=>{e.preventDefault();call('/api/note',{signal_id:o.signal_id,lesson:lesson.value,rules_followed:rules.value,screenshot:shot.value})}},field('Rules followed or broken',rules),field('Lesson learned',lesson),field('Screenshot files (before, after)',shot),el('button',{textContent:'Save note'})));
  d.ontoggle=()=>d.open?open.add(o.signal_id):open.delete(o.signal_id);return d}):[el('p',{textContent:'Nothing here yet.'})]))}
 function draw(){const s=S.summary,c=S.comparison;$('meta').textContent=`${S.now} UK · rules ${S.rules}`;
  $('sessions').replaceChildren(...(S.sessions.length?[table(['Session','Starts','Ends','Now'],S.sessions.map(x=>[x.name,x.start,x.end,x.active?'Open':''])),S.early_close?el('p',{textContent:'New York closes early today.'}):null].filter(Boolean):[el('p',{textContent:'US markets are closed today.'})]));

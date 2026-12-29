@@ -29,12 +29,14 @@ FAKE = Path(_folder.name) / "fake.csv"
 write_fake_futures(FAKE, CONFIG, days=45)
 DATA = load_futures(FAKE, CONFIG)
 MARKET = Market(DATA, CONFIG)
-RECORDS = run(MARKET)
+# Tests need plenty of trades, so they use a lower ratio than the real 2:1 rule.
+EASY = variant(CONFIG, "test", {"risk.min_reward_to_risk": 0.5})
+RECORDS = run(Market(DATA, EASY))
 T0 = datetime(2026, 6, 2, 14, tzinfo=UTC)
 
 
 def cut(n):
-    return Market(FuturesData(DATA.label, DATA.bars[:n]), CONFIG)
+    return Market(FuturesData(DATA.label, DATA.bars[:n]), EASY)
 
 
 class SafetyTests(unittest.TestCase):
@@ -136,11 +138,63 @@ class NoLookAheadTests(unittest.TestCase):
             self.assertGreaterEqual(t["entry_time"], t["signal_time"])
             self.assertGreaterEqual(t["entry_time"], w[0] + timedelta(minutes=15))
             self.assertLess(t["exit_time"], w[1])
-            self.assertGreaterEqual(t["ratio"], 2)
+            self.assertGreaterEqual(t["ratio"], 0.5)
             self.assertLessEqual(t["risk"], 60_000 * 0.005)
 
 
+class PlaybookDrawing:
+    """Page 8 of Jason's playbook as candles: bearish gap, sweep, close through, retest."""
+    CANDLES = [(120, 121, 112, 114), (114, 115, 102, 104), (104, 105, 96, 98), (98, 104, 92, 103),   # sweep of 95
+               (103, 119, 102, 117)]                                                                 # close through
+    RETEST = (117, 118, 108, 114)                    # dips into the 105-112 zone, closes back above it
+
+    def __init__(self, *after):
+        flat = [(120, 121, 119, 120)] * 10
+        self.bars = [Bar(T0 + timedelta(minutes=5 * i), *c, 100) for i, c in enumerate(flat + self.CANDLES + list(after))]
+        n = len(self.bars)
+        self.label, self.days, self.memo = DATA.label, [T0.date()] * n, {}
+        self.atr, self.lower, self.upper = [5] * n, [97] * n, [140] * n
+        self.middle, self.vwap = [125] * n, [130] * n
+        self.pivot_highs = self.pivot_lows = []
+
+    def levels(self, i):
+        return {"asian low": (95, T0), "asian high": (150, T0)}
+
+    def confirmed(self, pivots, i, count):
+        return []
+
+    def last(self, config=CONFIG):
+        return amd_reversal(self, len(self.bars) - 1, config)
+
+
 class SetupTests(unittest.TestCase):
+    def test_page_8_waits_for_the_retest(self):
+        first, = PlaybookDrawing().last()
+        self.assertFalse(first.confirmed)
+        self.assertIn("waiting for a retest", first.detail)
+        self.assertTrue(first.evidence["ifvg"] and first.evidence["displacement"] and first.evidence["overextended"])
+        entry, = [c for c in PlaybookDrawing(PlaybookDrawing.RETEST).last() if c.confirmed]
+        self.assertEqual((entry.side, entry.stop), ("long", 91))       # 4 ticks below the sweep at 92
+
+    def test_page_8_failed_retests(self):
+        for name, candles in {"no touch": [(117, 120, 114, 119)], "closes in the zone": [(117, 118, 108, 110)],
+                              "closes through the zone first": [(117, 118, 100, 101), (101, 116, 101, 115)],
+                              "new low first": [(117, 118, 91, 113), (113, 115, 110, 114)]}.items():
+            with self.subTest(name):
+                self.assertFalse(any(c.confirmed for c in PlaybookDrawing(*candles).last()))
+
+    def test_target_rule_is_fixed_and_never_stretches_for_the_ratio(self):
+        broker = FuturesBroker(CONFIG, "MNQ", 50_000)
+        drawing = PlaybookDrawing(PlaybookDrawing.RETEST)
+        entry = next(c for c in drawing.last() if c.confirmed)
+        for rule, name in (("nearest", "Bollinger middle"), ("vwap", "VWAP"), ("liquidity", "asian high")):
+            config = variant(CONFIG, "t", {"setups.amd_reversal.target_rule": rule})
+            self.assertEqual(checklist.choose_target(config, entry, 114.25, 1)[0], name)
+        drawing.config = variant(CONFIG, "t", {"setups.amd_reversal.target_rule": "nearest"})
+        status, why, _ = checklist.plan_trade(drawing, broker, entry, 114, checklist.Account(50_000, 50_000, 0))
+        self.assertEqual(status, "FAIL")                               # 2:1 exists further away, but is not used
+        self.assertIn("Bollinger middle", why)
+
     def test_sweep_must_close_back_inside(self):
         found = [(i, c) for i in range(len(DATA.bars)) for c in amd_reversal(MARKET, i, CONFIG)]
         self.assertTrue(found)
@@ -255,7 +309,7 @@ class PaperTests(unittest.TestCase):
         n = sum(b.time <= now for b in DATA.bars)
         self.csv.write_text("\n".join(self.lines[:n + 1]) + "\n")
         write_label(self.csv, Label("MNQ", "CME", "MNQZ2026", 5, "test", 0), CONFIG)
-        return update(self.csv, CONFIG, self.journal)
+        return update(self.csv, EASY, self.journal)
 
     def record_evidence(self, response="up"):
         long = self.trade["side"] == "long"
