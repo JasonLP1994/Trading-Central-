@@ -32,10 +32,15 @@ from data_tools.oanda_backtest import NAME, new_york_spread, read, settings
 FIVE, TARGETS = timedelta(minutes=5), ("2R", "3R", "none")
 
 
-def entries(bars, spreads):
-    """{setup: [entry]}, each with its stop, own target (if any) and what the filters need."""
+def entries(bars, spreads, days=None):
+    """{setup: [entry]}, each with its stop, own target (if any) and what the filters need.
+
+    days: for prices with gaps at night. Setups A and B then use exactly these days, whose New York candles are all there.
+    """
     market = Market(FuturesData(Label(NAME, "OANDA", "CFD", 5, "OANDA practice, mid prices", 0), bars),
                     settings(load_config(), new_york_spread(bars, spreads)))
+    if days is not None:
+        market.complete = [d in days for d in market.days]
     index, out = {b.time: i for i, b in enumerate(bars)}, {"A": [], "B": [], "Zone sweep": []}
     for name, module in (("A", setup_c_test), ("B", setup_e_test)):
         for t in module.trades(market)[0]:

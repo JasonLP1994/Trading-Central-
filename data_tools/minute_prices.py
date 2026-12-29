@@ -3,6 +3,7 @@
 Put the yearly or monthly ASCII M1 zips in data/histdata/ (kept off GitHub). They are bid prices of an index CFD with no
 volume or spread, about 20 points below OANDA's level. The files say their clock is New York winter time all year. Day by
 day against OANDA it is London time minus 5 hours instead: it moves on Europe's clock-change dates.
+That was checked for 2019 to 2026. In 2018 the weeks when Europe and New York change clocks apart do not fit it.
 """
 import zipfile
 from datetime import datetime, timedelta
@@ -11,7 +12,7 @@ from zoneinfo import ZoneInfo
 
 from bot.config import SafetyError
 from bot.market_data import Bar
-from bot.sessions import UTC
+from bot.sessions import UTC, is_trading_day, trade_date, windows
 
 LONDON, MINUTE, FIVE = ZoneInfo("Europe/London"), timedelta(minutes=1), timedelta(minutes=5)
 
@@ -48,6 +49,18 @@ def fives(minutes):
         else:
             out.append(Bar(start, b.open, b.high, b.low, b.close, 0))
     return out
+
+
+def whole_days(bars):
+    """The trading days with every 5-minute candle from New York's open to its close."""
+    have = {b.time for b in bars}
+    found = set()
+    for day in {trade_date(b.time) for b in bars}:
+        if is_trading_day(day):
+            opens, closes = windows(day)["new_york"]
+            if all(opens + i * FIVE in have for i in range((closes - opens) // FIVE)):
+                found.add(day)
+    return found
 
 
 def spread_for(bars, spreads):
