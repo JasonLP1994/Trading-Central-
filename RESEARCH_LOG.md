@@ -10,6 +10,7 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 | **Setup A** | C | Opening range breakout with the 1-hour trend, original rules | Passed, also on 2018 to 2023; in the demo bot as the old Setup C |
 | **Setup B** | E | Opening range gap or retest, 5-minute candles | Passed, also on 2018 to 2023; not in the bot yet |
 | **Setup C** | (noise area) | Intraday momentum out of the noise area, main version | Passed on 2018 to 2023 and on 2024 to 2026; not in the bot yet |
+| **Setup D** | (CRT) | Candle range theory; best version so far: 1-hour candles on quiet days | Not proven: failed as in the video; the quiet-day version only broke even on 2018 to 2023; not in the bot |
 | dropped | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
 | dropped | (tried as new Setup C) | Doji pullback on 1-minute Heikin Ashi candles | Failed, even before costs |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
@@ -446,3 +447,31 @@ Idea from Zarattini, Aziz and Barbon, ["Beat the Market"](https://ideas.repec.or
 - About ten setup ideas have now been tested on these prices, so some luck in picking the best is still possible.
 
 **Decision:** Jason made the main version Setup C on 29 December 2026, for the demo account only. The bot would need two new parts: the half-hour looks with their moving exit, and up to 3 trades a day from one setup.
+
+## Setup D, candle range theory (CRT): not proven (29 December 2026)
+Logic from Nitro Trades' TikTok video "How to trade CRT correctly", from Jason's recording. Jason named it Setup D. histdata.com 1-minute prices, 2018 to 13 November 2026, with OANDA's spread; index CFD, not futures; MACRO, news and BOOKMAP not tested. The video's "goes with the bias" advice was left out, because it is not defined there.
+
+**1. As in the video** (`data_tools/crt_test.py`, committed in 6a397c5 before the single run): 30-minute candles, first setup of the New York session, target 1.5 times the risk.
+
+| Period | Trades | Winners | Total R | Without best 5 | Worst drop |
+|---|---|---|---|---|---|
+| 2018 to 2023: FAIL | 1,179 | 35% | -255.1 | -262.4 | 255.1 |
+| 2024 to 2026: FAIL | 612 | 35% | -103.9 | -111.3 | 113.3 |
+
+- The video's title says 70-80% winners. None of the 24 versions qualified on 2018 to 2023.
+- The stop is often tiny (middle 16.5 points), so the order of prices inside the entry minute matters. The test takes the careful answer. **With the kindest answer it still lost 149.3R**, and made 14.9R with no costs at all.
+
+**2. Quiet days only** (`data_tools/crt_quiet_test.py`, committed in 907fe73 before its single run, but written after seeing part 1): 1-hour candles, the stop beyond candle 2, one trade a day, and only while price is still inside Setup C's noise area.
+
+| Period | Trades | Winners | Total R | Without best 5 | Worst drop | By year |
+|---|---|---|---|---|---|---|
+| 2018 to 2023: FAIL | 654 | 70% | 0.5 | -6.1 | 18.3 | -3.1, -0.6, 10.4, -10.7, -1.8, 6.3 |
+| 2024 to 2026: passes the marks | 350 | 73% | 25.8 | 17.9 | 4.6 | 6.4, 4.4, 14.9 |
+
+- Total 26.2R, average 0.026R a trade, 95% range -0.011 to 0.062, so it could still be luck. None of the 16 versions qualified on 2018 to 2023.
+- **The later years are weak proof**: part 1 had already shown 1-hour candles doing well in them.
+- Average win 0.33R, average loss 0.72R: many small wins, fewer bigger losses. Twice the costs leave 8.5R.
+- **It suits the other setups.** On shared days it made 30.2R on Setup A's losing days, 25.4R on Setup B's and 2.4R on Setup C's; correlations -0.17, -0.02 and 0.06.
+- Checks: a separate calculation gave the same totals for both versions, with no faults in the setups, entries or quiet rule.
+
+**Decision:** keeps the name Setup D, but stays out of the bot until a version passes on prices it has not seen. A fair next step is the unused 2010 to 2017 prices or new days from now on, without changing the rules first.
