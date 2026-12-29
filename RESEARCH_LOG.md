@@ -232,3 +232,19 @@ Rules and marks: `data_tools/setup_d_test.py`, committed in e02ef21 before the s
 - Every OANDA trade agreed with the raw candles.
 
 **Decision:** not added to the bot. Leaving out weak years, days or costs now would be choosing after seeing the answer.
+
+## Setup E, opening range gap or retest: passed, on prices already used (29 December 2026)
+Logic from Jdub Trades' video "This 1 Minute Scalping Strategy Works Everyday", from Jason's recording. Rules and marks: `data_tools/setup_e_test.py`, committed in e926a03 before the single run. OANDA CFD, not futures; MACRO, news and BOOKMAP not tested.
+
+| Trades | Winners | Average R | 95% range | Total R | Without best 5 | Worst drop | Longest losing run |
+|---|---|---|---|---|---|---|---|
+| 655 | 259 | 0.07 | -0.03 to 0.18 | 47.7 | 37.7 | 23.7 | 11 |
+
+- **Passed all four marks.** By year: 17.1R, 27.3R, 3.3R. Longs 20.7R, shorts 27.1R. Gap entries 46.4R (533 trades), retests 1.3R (122).
+- **Not proven.** The range includes zero, 2026 was weak, and it is the fifth setup idea tested, so a lucky pass is more likely than for one test alone.
+- **These prices were already used for Setup C**, which shares the first two steps. It needs prices from before 2024.
+- Not the exact method: the video enters on 1-minute candles, this on 5-minute ones. The reversal entry is left out because it is not exactly defined.
+- Checks: every trade agreed with the raw candles; a separate calculation gave 45.1R; twice the spread gave 31.7R (21.7R without the best 5).
+- **Overlap with C, seen afterwards:** both traded on 331 of C's 364 days, on the same side 291 times. On those days E made -26.8R, and 74.5R on the rest. Added together they made 60.6R with a worse drop, 31.9R, and the bot's limit of one Nasdaq trade at a time would stop many of the pairs. Choosing days from this now would be choosing after seeing the answer.
+
+**Decision:** candidate only, not added to the bot. Next: the same rules on older prices.
