@@ -7,10 +7,10 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 
 | Name now | Old letter | Setup | Status |
 |---|---|---|---|
-| **Setup A** | C | Opening range breakout with the 1-hour trend | Passed narrowly; in the demo bot |
-| **Setup B** | E | Opening range gap or retest | Passed on used prices; not in the bot |
-| **Setup C** | (9 a.m. model) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
-| candidate for C | (noise area) | Intraday momentum out of the noise area | Passed on 2018 to 2023 and on 2024 to 2026; waiting for Jason; not in the bot |
+| **Setup A** | C | Opening range breakout with the 1-hour trend, original rules | Passed, also on 2018 to 2023; in the demo bot as the old Setup C |
+| **Setup B** | E | Opening range gap or retest, 5-minute candles | Passed, also on 2018 to 2023; not in the bot yet |
+| **Setup C** | (noise area) | Intraday momentum out of the noise area, main version | Passed on 2018 to 2023 and on 2024 to 2026; not in the bot yet |
+| dropped | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
 | dropped | (tried as new Setup C) | Doji pullback on 1-minute Heikin Ashi candles | Failed, even before costs |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
 | dropped | (tried as new Setup C) | London breakout | Failed |
@@ -445,4 +445,4 @@ Idea from Zarattini, Aziz and Barbon, ["Beat the Market"](https://ideas.repec.or
 - Checks: OANDA prices for 2024 to 29 December 2026 gave 24.6R; a second program on 1-minute candles gave the same 75.5R; giving the same trades a random side 200 times made -31.9R on average and 37.4R at best.
 - About ten setup ideas have now been tested on these prices, so some luck in picking the best is still possible.
 
-**Decision:** candidate for Setup C, waiting for Jason. The bot would need two new parts: the half-hour looks with their moving exit, and up to 3 trades a day from one setup.
+**Decision:** Jason made the main version Setup C on 29 December 2026, for the demo account only. The bot would need two new parts: the half-hour looks with their moving exit, and up to 3 trades a day from one setup.
