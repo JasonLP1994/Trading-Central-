@@ -122,3 +122,30 @@ This is fake data, so real markets may differ. Do not loosen a rule because of i
 | With it (`add structure shift`) | 64 | 0.3 | -0.66 (0.28) |
 
 Random prices cannot show which version is better. They do show that requiring the shift cuts trades by about four fifths. **The real comparison needs real prices.**
+
+## First test on real prices: OANDA CFD, not futures (rules v4, 29 December 2026)
+OANDA practice mid prices for NAS100_USD, 5-minute bars, 2 January 2024 to 28 December 2026. Average New York spread (0.94 points) and slippage included. MACRO and BOOKMAP were not tested.
+
+| Version | Trades | Average R | Total R |
+|---|---|---|---|
+| Setup B `baseline` | 11 | -0.24 (95% range -0.84 to 0.53) | -2.7 |
+| Setup B `add structure shift` | 0 | n/a | n/a |
+| Stand-in for A | 220 | 0.14 (95% range -0.15 to 0.45) | 31.0 |
+
+- Setup B: no evidence of an edge, and about 4 trades a year is too few to judge it.
+- Stand-in for A: not distinguishable from luck. By year: -0.23R, 0.40R, 0.24R. Without its best 5 trades of 220, the total is -10R.
+
+### What the rejected Setup B entries would have done
+Research only, on past data that has now been looked at. Each entry is simulated on its own, with the same costs and the same exits. The same moment at several swept levels counts once, so 1,047 confirmed records become 773 moments.
+
+| Group | Entries | Average R, playbook target | 95% range (resampling days) |
+|---|---|---|---|
+| All confirmed setups | 746 | -0.07 | -0.13 to 0.00 |
+| Failed only RISK (target under 2:1) | 184 | -0.14 | -0.26 to -0.02 |
+| Failed only REALITY | 29 | -0.41 | -0.78 to 0.05 |
+| Failed only DIRECTION | 14 | 0.30 | -0.26 to 0.87 |
+| Failed only SESSION | 4 | 0.12 | too few |
+
+A fixed 2R target instead gave -0.06R for all setups and -0.12R for the RISK group.
+
+**Decision:** no rule changes. The 2:1 rule rejected entries that lost on average. DIRECTION has too few cases to judge.
