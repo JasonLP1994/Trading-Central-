@@ -1,0 +1,24 @@
+# Secrets: never commit these
+.env
+.env.*
+*.key
+*.pem
+
+# Private trading records and generated files
+*.db
+*.db-*
+data/*
+!data/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Other people's material: keep local, this repository may be public
+research/transcripts/*
+!research/transcripts/.gitkeep
+research/screenshots/*
+!research/screenshots/.gitkeep
+
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
