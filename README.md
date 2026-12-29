@@ -93,6 +93,8 @@ It asks for your market story and news times, waits for Setup B, shows the check
 
 Watch it in Terminal, in the OANDA app or website (switched to the demo account), or in `data/demo-journal.jsonl`.
 
+If you have **live** NQ or MNQ data on Bookmap, it also asks who made the big bubbles and what price did next. Your answer is saved as a note, to see later whether it helps. It never passes or blocks a trade.
+
 Bookmap shows futures orders, not OANDA's CFD, so BOOKMAP is always NOT TESTED here. Judge these results separately from futures results.
 
 ## A paper-trading day

@@ -4,23 +4,25 @@
     python3 -m demo.trader run        watch the New York session and ask before every trade
 
 The fixed rules in bot/ choose the setup, stop, target and size. Jason makes the MACRO check and approves
-each trade. BOOKMAP is always NOT TESTED here: Bookmap shows futures orders, not OANDA's CFD.
+each trade. BOOKMAP is always NOT TESTED here: Bookmap shows futures orders, not OANDA's CFD. What Jason
+sees on Bookmap is saved as a note, to find out later whether it helps. It never passes or blocks a trade.
 """
 import argparse
 import getpass
 import json
 import os
+import re
 import select
 import subprocess
 import sys
 import time
 from datetime import datetime, timedelta, timezone
 
-from bot import checklist
+from bot import checklist, order_flow
 from bot.checklist import NOT_TESTED, PASS, Account, Evidence
 from bot.config import ROOT, SafetyError, load_config
 from bot.futures_broker import FuturesBroker
-from bot.futures_data import FuturesData, Label
+from bot.futures_data import FuturesData, Label, expiry
 from bot.market import Market
 from bot.sessions import UK, is_trading_day, trade_date, windows
 from bot.setups import detect
@@ -49,6 +51,7 @@ class Trader:
         self.client, self.config = client, config
         self.ask, self.say, self.clock, self.sleep, self.journal = ask, say, clock, sleep, journal
         self.macro, self.done, self.active = {}, None, None
+        self.bookmap_contract = None      # the live NQ or MNQ contract on Jason's Bookmap today, if any
         self.digits = None
 
     def note(self, event, **details):
@@ -187,7 +190,10 @@ class Trader:
         self.say(f"  {'BUY' if candidate.side == 'long' else 'SELL'} {plan['contracts'] * UNITS} units near "
                  f"{plan['entry']:,.1f}, stop {candidate.stop:,.1f}, target {plan['target']:,.1f} ({plan['target_name']})")
         self.say(f"  Planned risk {plan['risk']:,.2f} {currency}, reward about {plan['ratio']:.1f} times that.")
-        answer = self.ask(f"Type yes to place this demo trade ({ANSWER_SECONDS // 60} minutes): ", ANSWER_SECONDS)
+        self.say(f"  You have {ANSWER_SECONDS // 60} minutes in total to answer.")
+        end = self.clock() + timedelta(seconds=ANSWER_SECONDS)
+        self.ask_bookmap(candidate.side, sid, end)
+        answer = self.ask_before("Type yes to place this demo trade: ", end)
         if (answer or "").strip().lower() != "yes":
             self.note("not approved", signal=sid, answer=answer)
             self.say("No trade.")
@@ -299,6 +305,50 @@ class Trader:
 
     # --- Jason's part ---------------------------------------------------------------------------
 
+    def ask_before(self, question, end):
+        """One answer, or None once the time is up."""
+        left = (end - self.clock()).total_seconds()
+        return self.ask(question, left) if left > 0 else None
+
+    def ask_bookmap(self, side, sid, end):
+        """Save what Jason sees on Bookmap. It is a note: it cannot pass, block or place anything."""
+        if not self.bookmap_contract:
+            self.note("bookmap", signal=sid, side=side, reading="not available")
+            return
+        seen = []
+        for question, words in ((f"Bookmap {self.bookmap_contract}: who made the big bubbles? buyers, sellers, none or skip: ",
+                                 order_flow.AGGRESSORS),
+                                ("Bookmap: what did price do next? up, down, flat or skip: ", order_flow.RESPONSES)):
+            word = None
+            while word not in words:
+                answer = self.ask_before(question, end)
+                word = (answer or "").strip().lower()
+                if answer is None or word == "skip":
+                    self.note("bookmap", signal=sid, side=side, reading="no answer" if answer is None else "skipped")
+                    return
+            seen.append(word)
+        direction, meaning = order_flow.interpret(*seen)
+        wanted = 1 if side == "long" else -1
+        reading = "neutral" if not direction else "supports" if direction == wanted else "against"
+        self.note("bookmap", signal=sid, side=side, contract=self.bookmap_contract, aggressor=seen[0],
+                  response=seen[1], meaning=meaning, reading=reading)
+        self.say({"supports": f"  Bookmap note: {meaning}. This supports the trade.",
+                  "against": f"  Bookmap note: {meaning}. This is AGAINST the trade. Your playbook would not take it.",
+                  "neutral": f"  Bookmap note: {meaning}. This does not confirm the trade."}[reading])
+
+    def ask_contract(self, day):
+        while True:
+            text = (self.ask("Live Bookmap contract you are watching, e.g. MNQH2027 (or none; delayed data counts as none): ",
+                             None) or "none").strip().upper()
+            if text == "NONE":
+                self.bookmap_contract = None
+                break
+            if re.fullmatch(r"M?NQ[HMUZ]20\d\d", text) and expiry(text) >= day:
+                self.bookmap_contract = text
+                break
+            self.say("Please type a current NQ or MNQ contract like MNQH2027, or the word none.")
+        self.note("bookmap contract", day=day, contract=self.bookmap_contract)
+
     def ask_macro(self, day):
         self.say(f"\nMACRO check for {day:%A %d %B}. Only you can make this one.")
         story = (self.ask("Today's market story in your own words (leave empty if you don't understand it): ", None) or "").strip()
@@ -316,6 +366,8 @@ class Trader:
         self.macro[day] = {"understood": bool(story), "note": story, "events": events, "blackout_minutes": 15,
                            "recorded_at": self.clock()}
         self.note("macro", day=day, **self.macro[day])
+        if story:
+            self.ask_contract(day)
         self.say("Recorded." if story else "No story, so no trades today. That is a good reason not to trade.")
 
     def run(self):

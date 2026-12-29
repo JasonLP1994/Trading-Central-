@@ -115,7 +115,7 @@ class World:
 
 
 class DemoTests(unittest.TestCase):
-    def start(self, case=LONG, approve="yes", news="none", story="Calm day"):
+    def start(self, case=LONG, approve="yes", news="none", story="Calm day", bookmap=("none",)):
         seed, self.side, signal = case
         w = self.w = World(prices(seed), signal + timedelta(seconds=5))
         server = HTTPServer(("127.0.0.1", 0), Pretend)
@@ -129,7 +129,11 @@ class DemoTests(unittest.TestCase):
         client = oanda_client.Client("pretend-key")
         client.account, = client.accounts()          # the MetaTrader account is left out
 
+        replies = iter(bookmap)
+
         def ask(question, seconds):
+            if "Bookmap" in question:
+                return next(replies)
             return story if "story" in question else news if "news" in question else approve() if callable(approve) else approve
         self.journal = Path(tempfile.mkdtemp(dir=_folder.name)) / "j.jsonl"
         bot = trader.Trader(client, CONFIG, ask, w.said.append, lambda: w.now,
@@ -165,7 +169,8 @@ class DemoTests(unittest.TestCase):
             self.assertGreaterEqual((target - entry) * sign, 2 * (entry - stop) * sign)
             self.assertLessEqual(abs(units) * abs(entry - stop) * 0.8, 50_000 * CONFIG["risk"]["risk_per_trade"])
             self.assertEqual((order["type"], order["timeInForce"], order["positionFill"]), ("MARKET", "FOK", "OPEN_ONLY"))
-            self.assertEqual(self.events(), ["macro", "setup", "approved by Jason", "order", "opened"])
+            self.assertEqual(self.events(), ["macro", "bookmap contract", "setup", "bookmap",
+                                             "approved by Jason", "order", "opened"])
             self.w.now += timedelta(minutes=10)
             bot.step()
             self.assertEqual(len(self.w.orders), 1)           # watching, not looking for another
@@ -179,6 +184,35 @@ class DemoTests(unittest.TestCase):
         for answer in (None, "", "no", "y", "ok go", "yes please"):
             self.go(self.start(approve=answer))
             self.assertEqual((self.w.orders, self.events()[-1]), ([], "not approved"))
+
+    def test_bookmap_is_a_note_and_never_a_check(self):
+        def note(): return next(e for e in map(json.loads, self.journal.read_text().splitlines()) if e["event"] == "bookmap")
+        for case, bookmap, reading in (
+                (LONG, ("mnqu2026", "sellers", "flat"), "supports"), (LONG, ("NQU2026", "buyers", "flat"), "against"),
+                (SHORT, ("MNQU2026", " Buyers ", "down"), "supports"), (LONG, ("MNQU2026", "none", "flat"), "neutral"),
+                (LONG, ("ESU2026", "MNQH2026", "MNQU2026", "what", "sellers", "sideways", "up"), "supports"),
+                (LONG, ("MNQU2026", "skip"), "skipped"), (LONG, ("none",), "not available")):
+            self.go(self.start(case, bookmap=bookmap))
+            self.assertEqual(note()["reading"], reading)
+            self.assertEqual(len(self.w.orders), 1)                # his yes decides, whatever the note says
+            checks = next(json.loads(x) for x in self.journal.read_text().splitlines() if '"setup"' in x)["checks"]
+            self.assertEqual(next(s for n, s, _ in checks if n == "BOOKMAP"), "NOT TESTED")
+        self.go(self.start(approve="no", bookmap=("MNQU2026", "sellers", "flat")))
+        self.assertEqual(self.w.orders, [])                        # a good reading places nothing by itself
+
+    def test_time_limit_covers_all_questions(self):
+        bot = self.start(bookmap=("MNQU2026",))
+        bot.step()
+        asked = []
+
+        def slow(question, seconds):
+            asked.append(seconds)
+            self.w.now += timedelta(seconds=150)
+            return "sellers" if "bubbles" in question else "flat"
+        bot.ask = slow
+        bot.step()
+        self.assertEqual((len(asked), self.w.orders, self.events()[-1]), (2, [], "not approved"))
+        self.assertLess(asked[1], 100)
 
     def test_macro_check_blocks(self):
         self.go(self.start(story=""))
