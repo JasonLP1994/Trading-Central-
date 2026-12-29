@@ -30,20 +30,22 @@ Measured on the last 20 finished 15-minute moves. **Efficiency** is the net move
 
 The playbook (page 6) also leaves its detection thresholds as a research task. So the current version is called a stand-in, `trend_pullback_proxy`. It needs an IMBALANCE, a line through the last two swing lows of an up-trend, a touch and rejection of that line, and a target that projects the pullback's height beyond the high. Short trades mirror this. It can be backtested but **cannot** pass the checklist in paper trading.
 
-## The demo bot's setups: A and B
+## The demo bot's setups: A, B and C
 **Status: OANDA demo only.** Good past results are not proof. Results and warnings: `RESEARCH_LOG.md`. Code: `demo/setups.py`, which follows the tested research files exactly. Buys shown; sells are the mirror. New York time.
 
 | | Entry | Stop | Way out |
 |---|---|---|---|
 | **A** momentum | on a half hour from 10:00 to 15:30, price is further above the open than its 14-day usual move, and above the day's average price | the other side of the usual move | a half-hourly check finds price back inside the usual move or below the day's average, or 15:55 |
 | **B** candle range theory | an hour that sweeps the low of the hour before and every price since 6:30, closes back inside, while the day is still quiet by A's measure; once a day | 4 ticks below that hour's low; at least 20 fill costs away | the high of the hour before, or one hour later |
+| **C** RSI(2) mean reversion, **S&P 500**, buys only | at the 9:30 open (at the latest 10:00) after a daily close with RSI(2) below 30 | 3 average days (14) below the price at that moment; no trailing | the first 9:30 open after a daily close with RSI(2) above 70 |
 
-- One trade at a time, at most 3 a day for both setups together.
-- The 2:1 minimum belongs to the playbook setups. A has no target and B's target is usually less than its risk. Jason accepted this on 29 December 2026.
+- **Two trades can be open together: one of A or B, and one of C.** Each risks at most 0.5%, so 1% together. At most 3 new trades a day for all setups.
+- **C is the exception to "flat before the close":** Jason allowed it to stay open overnight and at weekends on 29 December 2026. Its days are New York sessions (9:30 to 16:00) built from OANDA's 30-minute candles; it needs 20 whole days in a row.
+- The 2:1 minimum belongs to the playbook setups. A and C have no target and B's target is usually less than its risk. Jason accepted this on 29 December 2026.
 - No trade if price moved more than a quarter of the stop distance before the order, or if a setup is seen more than 90 seconds after its candle closed.
 - If A's check cannot be made for 5 minutes, the trade is closed.
 - MACRO still applies to every setup. BOOKMAP is NOT TESTED.
-- Until 29 December 2026 these were called C and D. The setups then called A and B (opening range breakout, gap or retest) were dropped.
+- Until the evening of 29 December 2026, A was called C and B was called D. The setups then called A and B (opening range breakout, gap or retest) were dropped.
 
 ## Playbook: AMD reality pingback (old Setup B, not in the demo bot)
 **Status: coded from Jason's playbook (pages 7 and 8), awaiting real data.**

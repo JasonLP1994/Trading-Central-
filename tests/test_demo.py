@@ -15,6 +15,8 @@ from bot.config import RULE_FILES, ROOT, SafetyError, load_config
 from bot.futures_data import load_futures, write_fake_futures
 from bot.market_data import Bar
 from bot.sessions import trade_date, windows
+from bot.sessions import is_trading_day
+from data_tools import rsi_two
 from data_tools.oanda_backtest import NAME
 from demo import oanda_client, setups, trader
 from tests.test_oanda import candle
@@ -53,6 +55,27 @@ def ones(b):
     return out
 
 
+SPX = setups.MARKETS["C"]
+
+
+def half_hours(closes, last):
+    """30-minute S&P 500 candles of New York sessions: one day for each close, the newest on trade date `last`."""
+    out, day = [], last
+    for i in range(len(closes) - 1, -1, -1):
+        while not is_trading_day(day):
+            day -= timedelta(days=1)
+        opens, end = windows(day)["new_york"]
+        start, n = closes[i - 1] if i else closes[0], (end - opens) // setups.HALF_HOUR
+        path = [start + (closes[i] - start) * k / n for k in range(n + 1)]
+        out += [Bar(opens + k * setups.HALF_HOUR, a, max(a, b) + 5, min(a, b) - 5, b, 9)
+                for k, (a, b) in enumerate(zip(path, path[1:]))]
+        day -= timedelta(days=1)
+    return sorted(out, key=lambda b: b.time)
+
+
+RISING = [6000.0 + 10 * i for i in range(40)]                     # RSI(2) is 100: Setup C never buys
+
+
 class Pretend(BaseHTTPRequestHandler):
     """Enough of OANDA's practice server to trade against."""
     def answer(self, data, code=200):
@@ -79,10 +102,18 @@ class Pretend(BaseHTTPRequestHandler):
         elif end == "summary":
             self.answer({"account": {"currency": "GBP", "balance": str(w.balance), "NAV": str(w.balance)}})
         elif end == "instruments":
-            self.answer({"instruments": [{"name": NAME, "displayPrecision": 1, "minimumTradeSize": "1"}]})
+            name = query["instruments"][0]
+            if name == SPX and not w.offers_spx:
+                return self.answer({"errorMessage": "Invalid value"}, 400)
+            self.answer({"instruments": [{"name": name, "displayPrecision": 1, "minimumTradeSize": w.smallest[name],
+                                          "tradeUnitsPrecision": 1 if w.smallest[name] == "0.1" else 0}]})
         elif end == "candles":
             start, size = float(query["from"][0]), query["granularity"][0]
-            seconds = {"M5": 300, "M1": 60}[size]
+            seconds = {"M5": 300, "M1": 60, "M30": 1800}[size]
+            if SPX in url.path:
+                return self.answer({"instrument": SPX, "granularity": size, "candles": [
+                    candle(b.time.timestamp(), b.open, b.high, b.low, b.close, 9, 0.5, True)
+                    for b in (w.spx if size == "M30" else []) if start <= b.time.timestamp() <= now - 1800][:w.page]})
             bars = [b for b in w.bars if start - 300 < b.time.timestamp() <= now]
             bars = [b for b in (bars if size == "M5" else [x for b in bars for x in ones(b)])
                     if start <= b.time.timestamp() <= now - (0 if size == "M5" else w.minutes_behind)]
@@ -90,7 +121,7 @@ class Pretend(BaseHTTPRequestHandler):
                 candle(b.time.timestamp(), b.open, b.high, b.low, b.close, int(b.volume), 0.5,
                        b.time.timestamp() + seconds <= now) for b in bars][:w.page]})
         elif end == "pricing":
-            mid = w.mid()
+            mid = w.spx_price if query["instruments"][0] == SPX else w.mid()
             self.answer({"time": str(now + w.clock_error), "homeConversions": [{"currency": "USD", "accountLoss": "0.8"}],
                          "prices": [{"time": str(now - w.price_age), "tradeable": True, "bids": [{"price": str(mid - .25)}],
                                      "asks": [{"price": str(mid + .25)}]}]})
@@ -105,7 +136,7 @@ class Pretend(BaseHTTPRequestHandler):
         w.orders.append(order)
         if w.refuse:
             return self.answer({"orderCancelTransaction": {"reason": "MARKET_HALTED"}}, 201)
-        trade = {"id": str(len(w.trades) + 1), "instrument": NAME, "state": "OPEN", "openTime": str(w.now.timestamp()),
+        trade = {"id": str(len(w.trades) + 1), "instrument": order["instrument"], "state": "OPEN", "openTime": str(w.now.timestamp()),
                  "price": str(w.mid()), "realizedPL": "0", "financing": "0", "clientExtensions": order["tradeClientExtensions"]}
         if not w.lose_stop:
             trade.update(stopLossOrder=order["stopLossOnFill"])
@@ -131,6 +162,8 @@ class World:
         self.page, self.minutes_behind = 5000, 0
         self.redirect, self.clock_error, self.price_age = None, 0, 1
         self.answers = {"yes": "yes"}
+        self.offers_spx, self.smallest = True, {NAME: "1", SPX: "1"}
+        self.spx, self.spx_price = half_hours(RISING, trade_date(now) - timedelta(days=1)), 6400.0
 
     def mid(self):
         return next(b.open if self.now < b.time + timedelta(minutes=4) else b.close
@@ -226,8 +259,9 @@ class DemoTests(unittest.TestCase):
                 self.go(self.start(case, approve=answer))
                 self.assertEqual((self.w.orders, self.events()[-1]), ([], "not approved"))
 
-    def test_only_the_two_setups(self):
-        self.assertEqual((setups.ORDER, set(setups.NAMES)), ("AB", {"A", "B"}))
+    def test_only_these_setups(self):
+        self.assertEqual((setups.ORDER, set(setups.NAMES)), ("AB", {"A", "B", "C"}))
+        self.assertEqual(setups.MARKETS, {"A": "NAS100_USD", "B": "NAS100_USD", "C": "SPX500_USD"})
         self.assertIn("momentum", setups.NAMES["A"])
         self.assertIn("candle range", setups.NAMES["B"])
 
@@ -271,6 +305,7 @@ class DemoTests(unittest.TestCase):
         bot = trader.Trader(oanda_client.Client("pretend-key"), CONFIG, lambda *a: self.fail("asked"), w.said.append,
                             lambda: w.now, lambda s: None, self.journal)
         bot.client.account = "101-1"
+        bot.connect()
         return bot
 
     def test_setup_a_is_checked_every_half_hour(self):
@@ -549,6 +584,173 @@ class DemoTests(unittest.TestCase):
         self.w.redirect = "http://127.0.0.1:9/elsewhere"
         self.assertRaises(SafetyError, bot.client.summary)
         self.assertEqual(self.w.orders, [])
+
+    # --- Setup C ---------------------------------------------------------------------------------
+
+    DROP = RISING[:-2] + [6330.0, 6280.0]                          # two falling days: RSI(2) far below 30
+    DAY = at("07-08T13:30")                                        # New York opens (a Wednesday)
+
+    def start_c(self, closes=None, after=timedelta(seconds=5), **options):
+        bot = self.start(("C", "long", self.DAY + after - timedelta(seconds=5)), **{"mode": "auto", **options})
+        self.w.spx, self.w.spx_price = half_hours(closes or self.DROP, trade_date(self.DAY) - timedelta(days=1)), 6280.0
+        return bot
+
+    def day_later(self, closes, days):
+        """The next New York open after `days` more daily closes."""
+        day = trade_date(self.DAY)
+        for _ in range(days):
+            day += timedelta(days=1)
+            while not is_trading_day(day):
+                day += timedelta(days=1)
+        self.w.spx = half_hours(closes, day - timedelta(days=1))
+        self.w.now = windows(day)["new_york"][0] + timedelta(seconds=5)
+        return day
+
+    def test_setup_c_buys_at_the_open_and_holds_over_nights_until_rsi_is_above_70(self):
+        bot = self.start_c()
+        self.go(bot)
+        order, = self.w.orders
+        days = setups.whole_days(self.w.spx, trade_date(self.DAY))
+        usual = sum(max(b.high, a.close) - min(b.low, a.close) for a, b in zip(days[-15:], days[-14:])) / 14
+        self.assertEqual((order["instrument"], order["timeInForce"], order["positionFill"]), (SPX, "FOK", "OPEN_ONLY"))
+        self.assertAlmostEqual(float(order["stopLossOnFill"]["price"]), 6280 - 3 * usual, delta=0.06)
+        self.assertEqual(order["stopLossOnFill"]["timeInForce"], "GTC")
+        self.assertNotIn("takeProfitOnFill", order)
+        units, risk = int(order["units"]), self.journal_events()[-1]["risk"]
+        self.assertGreater(units, 0)
+        self.assertLessEqual(risk, 50_000 * CONFIG["risk"]["risk_per_trade"])
+        self.assertLessEqual(units * 3 * usual * 0.8, risk)
+        self.w.now = windows(trade_date(self.DAY))["new_york"][1] - timedelta(minutes=4)          # A and B would be closed now
+        bot.step()
+        self.assertEqual(self.w.trades[0]["state"], "OPEN")
+        self.day_later(self.DROP + [6285.0], 1)                    # RSI(2) is still low
+        bot.step()
+        bot.step()
+        self.assertEqual((self.w.trades[0]["state"], len(self.w.orders)), ("OPEN", 1))           # and no second one
+        self.day_later(self.DROP + [6285.0, 6400.0], 2)
+        opens = self.w.now
+        self.w.now = opens - timedelta(minutes=10)
+        self.assertLessEqual(bot.step(), 600)
+        self.assertEqual(self.w.trades[0]["state"], "OPEN")                                      # not before the open
+        self.assertIn("will be sold at 14:30", " ".join(self.w.said))
+        self.w.now = opens
+        bot.step()
+        self.assertEqual(self.w.trades[0]["state"], "CLOSED")
+        self.w.trades[0].update(financing="-3", dividendAdjustments="1")
+        bot.step()
+        closed = [e for e in self.journal_events() if e["event"] == "closed"]
+        self.assertEqual([(e["setup"], e["result"], e["r"]) for e in closed], [("C", 10.5, 10.5 / risk)])
+
+    def test_setup_c_sells_late_when_the_bot_missed_the_day(self):
+        self.go(self.start_c())
+        self.day_later(self.DROP + [6400.0, 6300.0], 2)            # above 70 the first evening, no longer the second
+        w, bot = self.w, self.restarted()
+        w.now += timedelta(hours=3)
+        bot.step()
+        self.assertEqual(w.trades[0]["state"], "CLOSED")
+
+    def test_setup_c_stopped_out_while_the_bot_was_off(self):
+        self.go(self.start_c())
+        self.w.finish("1", -200)
+        bot = self.restarted()
+        bot.catch_up()
+        bot.catch_up()
+        self.assertEqual([e["setup"] for e in self.journal_events() if e["event"] == "closed"], ["C"])
+
+    def test_setup_c_only_with_a_signal_and_only_near_the_open(self):
+        for closes, after in ((RISING, timedelta(seconds=5)), (self.DROP, timedelta(minutes=31))):
+            bot = self.start_c(closes, after)
+            self.go(bot)
+            bot.step()
+            self.assertEqual(self.w.orders, [])
+        bot = self.start_c(after=timedelta(minutes=-5))
+        self.go(bot)
+        self.assertEqual(self.w.orders, [])
+        self.w.now = self.DAY - timedelta(seconds=9)
+        self.assertLessEqual(bot.step(), 9)
+        self.w.now = self.DAY + timedelta(seconds=2)
+        bot.step()
+        self.assertEqual(len(self.w.orders), 1)
+
+    def test_setup_c_keeps_every_safety_check(self):
+        for options in ({"story": ""}, {"news": "14:35"}, {"mode": "ask", "approve": "no"}):
+            self.go(self.start_c(**options))
+            self.assertEqual(self.w.orders, [], options)
+        for change in (self.lost_today, lambda: self.w.spx.pop(-20), lambda: setattr(self.w, "price_age", 60),
+                       lambda: self.w.trades.append({"id": "9", "instrument": SPX, "state": "OPEN", "openTime": "0"}),
+                       lambda: self.w.spx.__setitem__(-1, self.w.spx[-1].__class__(self.w.spx[-1].time, 1, 0, 9, 1, 1))):
+            bot = self.start_c()
+            change()
+            self.go(bot)
+            self.assertEqual(self.w.orders, [])
+        bot = self.start_c()
+        self.w.lose_stop = True
+        self.assertRaisesRegex(SafetyError, "without its stop", self.go, bot)
+        self.assertEqual(self.w.trades[0]["state"], "CLOSED")
+        self.go(self.start_c(mode="ask"))
+        self.assertEqual(len(self.w.orders), 1)
+
+    def test_setup_c_runs_next_to_a_and_b(self):
+        bot = self.start(A, mode="auto")
+        self.w.trades.append({"id": "50", "instrument": SPX, "state": "OPEN", "openTime": str((A[2] - timedelta(days=1)).timestamp()),
+                              "stopLossOrder": {"price": "1"}, "realizedPL": "0", "financing": "0",
+                              "clientExtensions": {"tag": trader.TAG, "comment": "C|long|2026-07-07T13:30:00+00:00"}})
+        self.w.spx = half_hours(self.DROP, trade_date(A[2]) - timedelta(days=1))
+        self.go(bot)
+        self.assertEqual([o["instrument"] for o in self.w.orders], [NAME])
+        nasdaq = self.w.trades[-1]
+        self.w.now = windows(trade_date(A[2]))["new_york"][1] - timedelta(minutes=5)
+        bot.step()
+        self.assertEqual((nasdaq["state"], self.w.trades[0]["state"]), ("CLOSED", "OPEN"))
+        self.w.trades[0].pop("stopLossOrder")                      # a C trade without a stop is closed when it is found
+        bot = self.restarted()
+        self.assertRaisesRegex(SafetyError, "without its stop", bot.step)
+        self.assertEqual(self.w.trades[0]["state"], "CLOSED")
+
+    def test_setup_c_is_off_when_the_account_has_no_sp500_and_uses_parts_of_a_unit_when_allowed(self):
+        self.go(self.start_c(mode="auto"))
+        whole = float(self.w.orders[0]["units"])
+        bot = self.start_c()
+        self.w.offers_spx, bot.shape = False, {}
+        bot.connect()
+        self.go(bot)
+        self.assertEqual(self.w.orders, [])
+        self.assertIn("Setup C is OFF", " ".join(self.w.said))
+        bot = self.start_c()
+        self.w.smallest[SPX] = "0.1"
+        bot.connect()
+        self.go(bot)
+        self.assertTrue(whole <= float(self.w.orders[0]["units"]) < whole + 1)
+        self.assertRegex(self.w.orders[0]["units"], r"^\d+(\.\d)?$")
+
+    def test_setup_c_decides_exactly_like_the_research(self):
+        import random
+        random.seed(3)
+        days, last, day = [], 5000.0, trade_date(self.DAY) - timedelta(days=700)
+        while len(days) < 420:
+            if is_trading_day(day):
+                o = last * (1 + random.gauss(0, .003))
+                last = o * (1 + random.gauss(0, .01))
+                days.append(Bar(day, o, max(o, last) * 1.004, min(o, last) * .996, last, 0))
+            day += timedelta(days=1)
+        tested = {t["in"]: t for t in rsi_two.run(days, {}, {}, rsi_two.MAIN, False)}
+        self.assertGreater(len(tested), 20)
+        self.assertEqual({t["reason"] for t in tested.values()}, {"stop", "signal"})
+        since = None
+        for i in range(200, [d.time for d in days].index(max(t["out"] for t in tested.values())) + 1):
+            recent = days[i - 41:i]
+            if since:
+                trade = tested[since]
+                self.assertEqual(setups.leave_c(recent, since), trade["reason"] == "signal" and trade["out"] == days[i].time)
+                if trade["out"] == days[i].time:
+                    since = None
+                    continue
+            else:
+                signal = setups.setup_c(recent, None, days[i].open)
+                self.assertEqual(bool(signal), days[i].time in tested, days[i].time)
+                if signal:
+                    self.assertAlmostEqual(signal.stop, tested[days[i].time]["stop"])
+                    since = days[i].time if tested[days[i].time]["out"] != days[i].time else None
 
     def test_daily_limits_count_todays_trades(self):
         bot = self.start()

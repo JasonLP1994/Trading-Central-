@@ -11,7 +11,7 @@ The names changed twice that day. **This table is the final one.** The sections 
 | **Setup B** | D | (CRT) | Candle range theory, improved: 1-hour candles, quiet days, liquidity sweep, out after candle 3 | Passed on practice prices, and narrowly on unseen 2010 to 2017 prices; in the demo bot from rules v7 |
 | dropped | A | C | Opening range breakout with the 1-hour trend | Passed on 2018 to 2026, but **lost on 2010 to 2017** |
 | dropped | B | E | Opening range gap or retest, 5-minute candles | Passed on 2018 to 2026, but **lost on 2010 to 2017** |
-| **Setup C** | | (RSI 2) | S&P 500, daily: buy after RSI(2) closes below 30, sell after it closes above 70, stop 3 average days | Passed on 2004 to 2017 and on 2018 to 2026; not in the demo bot yet |
+| **Setup C** | | (RSI 2) | S&P 500, daily: buy after RSI(2) closes below 30, sell after it closes above 70, stop 3 average days | Passed on 2004 to 2017 and on 2018 to 2026; in the demo bot from rules v7 |
 | candidate for D | | (DAX London) | DAX: breakout of the range before the London open, with the daily trend | Passed on 2018 to 2023 and 2024 to 2026, but its prices miss 2021, 2022 and most of 2018 and 2023; not in the bot |
 | lead | | (Nasdaq range) | Nasdaq: breakout of the 6 hours before the New York open | Passed both periods; competes with A, B and C, so it adds nothing beside them yet |
 | dropped | | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
@@ -37,7 +37,9 @@ From a transcript Jason sent. The article behind it (easylanguagemastery.com) co
 - **Passed all marks in both periods.** None of the 23 other versions did better on 2004 to 2017 among those with a stop, so the main version stays.
 - Calculated again with separate code: identical. With three times the fill cost: +24.8R and +11.4R.
 - **Warnings.** It only buys, so part of the profit is the market going up. Checked AFTER the result: buying on random days with the same stop and holding times beat it in 11% of 400 tries on 2018 to 2026. 2018 lost 3.8R. It makes about 1.6R a year since 2018. The stop costs profit (no stop: +15.6R) and a gap can lose more than 1R.
-- It holds about 4 days, so trades stay open overnight and at weekends. The demo bot closes everything before the close today.
+- It holds about 4 days, so trades stay open overnight and at weekends. Jason allowed this for the demo bot on 29 December 2026.
+- **The bot against the test**, day by day on real prices with a pretend OANDA server: 2024, 2025 and 2026 gave the same trades and exits, except one trade in April 2025 that the bot refused because its smallest size risked more than 0.5%, and one January trade in two years because the replay starts with no open trade.
+- **What still differs from the test:** the bot buys within about 30 seconds of the open, not at the opening price; OANDA's S&P 500 trades at night, so the stop can be hit then (the futures check uses such day-and-night candles and also made a profit); sizes in whole units use about 82% of the planned risk on a 100,000 account since 2024.
 
 ## Trying to improve A, B, C and D (29 December 2026)
 Rules, choices and exam were saved before each result: `data_tools/improve_four.py`. After costs. Nothing was adopted.

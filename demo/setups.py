@@ -2,6 +2,7 @@
 
     A  momentum out of the noise area                   data_tools/noise_area_test.py, MAIN      (called C until 29 Dec 2026)
     B  candle range theory on quiet days                data_tools/crt_improve.py, CHOSEN        (called D until 29 Dec 2026)
+    C  RSI(2) mean reversion on daily S&P 500 candles   data_tools/rsi_two.py, MAIN
 
 The opening range breakout and the gap or retest (then called A and B) were taken out by Jason on 29 December 2026, after
 they lost on 2010 to 2017 prices. Their code is in data_tools/improve_four.py.
@@ -12,15 +13,22 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from statistics import fmean
 
+from bot.market_data import Bar
 from bot.sessions import is_trading_day, trade_date, windows
 
-ORDER = "AB"                      # first in line first. They cannot both show up on the same candle
-NAMES = {"A": "SETUP A: momentum", "B": "SETUP B: candle range theory"}
+ORDER = "AB"                      # the Nasdaq setups, first in line first. They cannot both show up on the same candle
+NAMES = {"A": "SETUP A: momentum", "B": "SETUP B: candle range theory", "C": "SETUP C: RSI(2) mean reversion"}
+MARKETS = {"A": "NAS100_USD", "B": "NAS100_USD", "C": "SPX500_USD"}
 MINUTE, FIVE, HOUR = timedelta(minutes=1), timedelta(minutes=5), timedelta(hours=1)
 FLATTEN = FIVE                    # everything is closed this long before New York closes
 TICKS = 1.0                       # stops sit 4 ticks of 0.25 beyond the candle
 LOOKBACK = 14                     # days that make the usual move
 LATEST = timedelta(minutes=30)    # no new trade later than this before the close
+C_WINDOW = timedelta(minutes=30)  # Setup C may buy this long after New York opens. The test bought at the open itself
+C_FILL = 0.0001                   # what one market fill of Setup C costs at least, as a share of the price
+C_BUY, C_SELL, C_STOP = 30, 70, 3 # RSI(2) levels, and the stop in average days
+C_DAYS = 20                       # whole days in a row needed before today
+HALF_HOUR = timedelta(minutes=30)
 
 
 @dataclass(frozen=True)
@@ -46,7 +54,7 @@ def read_id(text):
 
 
 def deadline(setup, at, day):
-    """When the bot closes the trade itself, if nothing else has."""
+    """When the bot closes a trade of Setup A or B itself, if nothing else has."""
     end = windows(day)["new_york"][1] - FLATTEN
     return min(end, at + HOUR) if setup == "B" else end
 
@@ -149,3 +157,47 @@ def setup_b(today, history, minutes, price, cost):
         return None
     return Signal("B", way, today[-1].time + FIVE, stop, target,
                   f"the last hour swept the {'high' if way == -1 else 'low'} of the hour before and closed back inside")
+
+
+# --- Setup C -------------------------------------------------------------------------------------------------------
+
+def whole_days(half_hours, day):
+    """New York's daily candles before `day`, oldest first, from 30-minute candles: every trading day back to the first
+    one with a missing candle. None if that is fewer than C_DAYS."""
+    found, out, past = {b.time: b for b in half_hours}, [], day
+    start = trade_date(half_hours[0].time) if half_hours else day
+    while (past := past - timedelta(days=1)) >= start:
+        if not is_trading_day(past):
+            continue
+        opens, closes = windows(past)["new_york"]
+        part = [found.get(opens + i * HALF_HOUR) for i in range((closes - opens) // HALF_HOUR)]
+        if None in part:
+            break
+        out.append(Bar(past, part[0].open, max(b.high for b in part), min(b.low for b in part), part[-1].close, 0))
+    return out[::-1] if len(out) >= C_DAYS else None
+
+
+def rsi_two(days):
+    """Wilder's RSI with length 2 after each day; the first two are None."""
+    out, up, down = [None, None], 0.0, 0.0
+    for i in range(1, len(days)):
+        change = days[i].close - days[i - 1].close
+        share = 2 if i > 1 else 1                         # the first average is the plain one of two changes
+        up, down = (up + max(0, change)) / share, (down + max(0, -change)) / share
+        if i > 1:
+            out.append(50.0 if up + down == 0 else 100 * up / (up + down))
+    return out
+
+
+def setup_c(days, opens, price):
+    """Buy at New York's open after a daily close with RSI(2) below 30."""
+    strength = rsi_two(days)[-1]
+    if strength >= C_BUY:
+        return None
+    usual = fmean(max(b.high, a.close) - min(b.low, a.close) for a, b in zip(days[-LOOKBACK - 1:], days[-LOOKBACK:]))
+    return Signal("C", 1, opens, price - C_STOP * usual, None, f"RSI(2) closed at {strength:.0f}, below {C_BUY}")
+
+
+def leave_c(days, since):
+    """True once any daily close from the day of the trade on had RSI(2) above 70, also when the bot missed that day."""
+    return any(d.time >= since and s is not None and s > C_SELL for d, s in zip(days, rsi_two(days)))

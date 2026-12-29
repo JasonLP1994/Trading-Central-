@@ -95,16 +95,19 @@ Each day it asks for your market story and news times, then how to trade:
 - **`auto`**: the bot places that day's trades by itself when a setup passes every check.
 - **anything else**: it shows each plan and places the trade only if you type `yes` within 4 minutes.
 
-It waits for two setups:
+It waits for three setups. A and B trade the Nasdaq, C the S&P 500:
 
 | Setup | When it looks (New York time) | How the trade ends |
 |---|---|---|
 | **A**: momentum | every half hour, 10:00 to 15:30 | stop, or the bot closes it at a half-hourly check |
 | **B**: candle range theory | every hour, 10:00 to 15:00, once a day | stop, target, or after one hour |
+| **C**: RSI(2), on the S&P 500 | once a day, just after the 9:30 open | stop, or sold at a later open, usually within a week |
 
 The opening range breakout and the gap or retest, called A and B before, were taken out on 29 December 2026: they lost on 2010 to 2017 prices.
 
 Before every order it checks everything again at the current price. OANDA holds the stop, and B's target. **The bot makes the other exits itself, and only while it is running**, so keep the Mac on and the window open while a trade is open. If it is restarted, it finds its open trade and carries on.
+
+**Setup C is different.** Its trade stays open overnight and at weekends, next to any trade of A or B. OANDA holds its stop, also while the Mac is off, but a price jump can lose more than planned. Start the bot before 14:30 UK time on every trading day (13:30 in the weeks when the US and UK clocks differ) and answer its questions, so that C can buy and sell at the New York open. If a day is missed, C sells the next time the bot runs. When you stop the bot, C's trade stays open on purpose.
 
 See what each setup has made so far (no key needed):
 

@@ -1,4 +1,4 @@
-"""Find setups on OANDA's Nasdaq CFD and trade them on a PRACTICE account.
+"""Find setups on OANDA's Nasdaq and S&P 500 CFDs and trade them on a PRACTICE account.
 
     python3 -m demo.trader check      connect and look, never trade
     python3 -m demo.trader run        watch the New York session and trade in the way Jason picks that day
@@ -6,7 +6,9 @@
 
 The fixed rules in demo/setups.py choose the setup, stop and target. The limits in config/system.json choose the size.
 OANDA holds every stop, and the target of B. This program closes A by its half-hourly check, B after an hour
-and everything 5 minutes before New York closes, so it has to stay running while a trade is open. Each day Jason makes the
+and both 5 minutes before New York closes, so it has to stay running while one of them is open. Setup C is different: it
+trades the S&P 500 next to A or B, stays open overnight and at weekends with OANDA holding its stop, and is sold at a New
+York open, so the bot has to run at the open of every trading day. Each day Jason makes the
 MACRO check and types "auto" to let the bot place that day's demo trades, or anything else to approve each one. BOOKMAP is
 always NOT TESTED here: Bookmap shows futures orders, not OANDA's CFD. What Jason sees on Bookmap is saved as a note, to
 find out later whether it helps. It never passes or blocks a trade.
@@ -34,6 +36,8 @@ from demo.oanda_client import Client, Unreachable
 TAG = "trading-lab"
 UNITS = 2                   # one "contract" in our limits moves $2 a point, like MNQ. One CFD unit moves $1.
 ANSWER_SECONDS = 240        # no answer in this time means no trade
+C_NAME = setups.MARKETS["C"]
+C_HISTORY = timedelta(days=65)    # long enough for 20 whole days
 HISTORY = timedelta(days=30)      # long enough for 14 whole New York sessions
 LATE = timedelta(seconds=90)      # a setup seen later than this after its candle closed is skipped
 UNCHECKED = timedelta(minutes=5)  # Setup A is closed if its half-hourly check cannot be made for this long
@@ -45,6 +49,11 @@ def moment(text):
     return datetime.fromtimestamp(float(text), timezone.utc)
 
 
+def money(trade):
+    """What a closed trade made, with the overnight charges and dividends OANDA booked on it."""
+    return sum(float(trade.get(k) or 0) for k in ("realizedPL", "financing", "dividendAdjustments"))
+
+
 class Trader:
     def __init__(self, client, config, ask, say=print, clock=lambda: datetime.now(timezone.utc),
                  sleep=time.sleep, journal=JOURNAL):
@@ -53,7 +62,11 @@ class Trader:
         self.macro, self.done, self.active = {}, None, None
         self.auto_day = None              # the one day on which Jason typed "auto"
         self.bookmap_contract = None      # the live NQ or MNQ contract on Jason's Bookmap today, if any
-        self.digits = None
+        self.shape = {}                   # {market: (digits of a price, digits of a size)}
+        self.held = None                  # Setup C's open trade, which lives next to self.active
+        self.days = None, None            # (day, the S&P 500's daily candles before it)
+        self.done_c = None                # the day on which Setup C's chance to buy has been used
+        self.told_c = None                # the last thing said about an open Setup C trade
         self.past = None, []              # (day, the 5-minute candles before it)
         self.looked = None                # the last half-hourly check of an open Setup A trade
         self.again = False                # Setup A was just closed by its check, so this candle may still be used
@@ -68,17 +81,27 @@ class Trader:
 
     def connect(self):
         spec = self.client.instrument(NAME)
-        self.digits = int(spec["displayPrecision"])
-        if float(spec["minimumTradeSize"]) > 1 or not 1 <= self.digits <= 5:
+        self.shape[NAME] = int(spec["displayPrecision"]), 0
+        if float(spec["minimumTradeSize"]) > 1 or not 1 <= self.shape[NAME][0] <= 5:
             raise SafetyError("OANDA's trade size or price format is not what this bot was built for")
+        try:
+            spec = self.client.instrument(C_NAME)
+            digits, small = int(spec["displayPrecision"]), min(2, int(spec.get("tradeUnitsPrecision", 0)))
+            if float(spec["minimumTradeSize"]) > 10 ** -small:
+                small = 0
+            if float(spec["minimumTradeSize"]) > 1 or not 0 <= digits <= 5 or small < 0:
+                raise SafetyError("its trade size or price format is not what this bot was built for")
+            self.shape[C_NAME] = digits, small
+        except SafetyError as e:
+            self.say(f"Setup C is OFF, because OANDA's S&P 500 ({C_NAME}) cannot be used: {e}")
         summary, quote = self.client.summary(), self.quote(need_open=False)
         self.say(f"Connected to OANDA PRACTICE account ending {self.client.account[-3:]}: "
                  f"{float(summary['balance']):,.2f} {summary['currency']} of pretend money.")
         self.say(f"{NAME} is {quote['mid']:,.1f}, gap between buy and sell {quote['spread']:.1f} points, "
                  f"market {'open' if quote['open'] else 'closed'}.")
 
-    def quote(self, need_open=True):
-        data = self.client.price(NAME)
+    def quote(self, need_open=True, name=NAME):
+        data = self.client.price(name)
         price, = data["prices"]
         now = self.clock()
         if abs(now - moment(data["time"])) > timedelta(seconds=30):
@@ -91,18 +114,18 @@ class Trader:
         rate = next(float(c["accountLoss"]) for c in data["homeConversions"] if c["currency"] == "USD")
         if not (0 < bid <= ask < 1e7 and 0 < rate < 1e6):
             raise SafetyError("OANDA sent an impossible price")
-        return {"mid": (bid + ask) / 2, "spread": ask - bid, "rate": rate, "open": is_open}
+        return {"mid": (bid + ask) / 2, "spread": ask - bid, "rate": rate, "open": is_open, "name": name}
 
-    def positions(self):
+    def positions(self, name=NAME):
         """(our open trade or None, any other open trade in this market, today's Account, setups traded today)"""
         trades, today = self.client.trades(), trade_date(self.clock())
         summary = self.client.summary()
-        here = [t for t in trades if t["instrument"] == NAME and t["state"] != "CLOSED"]
+        here = [t for t in trades if t["instrument"] == name and t["state"] != "CLOSED"]
         ours = [t for t in here if t.get("clientExtensions", {}).get("tag") == TAG]
         if len(ours) > 1:
             raise SafetyError("more than one bot trade is open. Close them in OANDA, then start again.")
         balance = float(summary["balance"])
-        won = sum(float(t["realizedPL"]) + float(t["financing"]) for t in trades
+        won = sum(money(t) for t in trades
                   if t["state"] == "CLOSED" and trade_date(moment(t["closeTime"])) == today)
         opened = [t for t in trades if trade_date(moment(t["openTime"])) == today]
         used = {(setups.read_id(t.get("clientExtensions", {}).get("comment")) or "?")[0] for t in opened}
@@ -111,12 +134,12 @@ class Trader:
 
     # --- prices ---------------------------------------------------------------------------------
 
-    def fetch(self, start, end, size="M5"):
+    def fetch(self, start, end, size="M5", name=NAME):
         """OANDA's finished candles from start up to end."""
-        found, seconds = {}, {"M1": 60, "M5": 300}[size]
+        found, seconds = {}, {"M1": 60, "M5": 300, "M30": 1800}[size]
         at = start
         while at < end:
-            batch = self.client.candles(NAME, at, size)
+            batch = self.client.candles(name, at, size)
             add_candles(batch, found, {}, seconds)
             if len(batch) < 5000 or not found or max(found) < at:
                 break
@@ -133,7 +156,8 @@ class Trader:
         return self.past[1] + today if today and today[-1].time + setups.FIVE == end else None
 
     def cost(self, quote):
-        return quote["spread"] / 2 + 0.25                       # points paid at one market fill
+        """Points paid at one market fill, as in the tests."""
+        return quote["spread"] / 2 + 0.25 if quote["name"] == NAME else max(quote["spread"] / 2, setups.C_FILL * quote["mid"])
 
     def signals(self, bars, day, quote, used):
         """Today's setups on the newest candle, in the fixed order."""
@@ -161,13 +185,17 @@ class Trader:
 
     def step(self):
         """Do whatever is due now. Returns the seconds to wait."""
+        soon = self.watch_c()
         ours, other, account, used = self.positions()
         if ours:
-            return self.watch(ours)
+            return min(soon, self.watch(ours))
+        if soon <= 1:
+            return soon                                  # Setup C was just sold, or is about to be
         now, today = self.clock(), trade_date(self.clock())
         bar_end = datetime.fromtimestamp(now.timestamp() // 300 * 300, timezone.utc)
         if self.active:
-            closed_at = self.report_closed()
+            closed_at = self.report_closed(self.active)
+            self.active = None
             if closed_at >= bar_end and not self.again:
                 self.done = bar_end                      # as in the tests, the next chance is the next candle
         self.again = False
@@ -180,8 +208,11 @@ class Trader:
         if today not in self.macro:
             self.ask_macro(today)
             return 0
+        if C_NAME in self.shape and self.done_c != today and session[0] <= now and self.look_c(today, session[0]):
+            return 1
         if now < first:
-            return self.idle(f"Waiting. New trades are possible from {first.astimezone(UK):%H:%M} UK time.")
+            return min(soon, max(1, (session[0] - now).total_seconds()) if now < session[0] else 30, self.idle(f"Waiting. New trades are possible from {first.astimezone(UK):%H:%M} UK time"
+                             + (f", for Setup C at {session[0].astimezone(UK):%H:%M}." if C_NAME in self.shape else ".")))
         if now - bar_end > LATE:
             self.done = bar_end
         if bar_end == self.done:
@@ -213,15 +244,20 @@ class Trader:
             self.say("The market is not tradeable right now.")
             return
         for signal in self.signals(bars, day, quote, used):
-            checks, plan = self.check(signal, day, quote, account)
-            self.note("setup", signal=signal.id, setup=signal.setup, checks=checks, plan=plan)
-            why = "; ".join(f"{n}: {d}" for n, s, d in checks if s not in (PASS, NOT_TESTED))
-            if why:
-                self.say(f"{self.clock().astimezone(UK):%H:%M} {setups.NAMES[signal.setup]}, "
-                         f"{'buy' if signal.sign == 1 else 'sell'}, not traded. {why}")
-                continue
-            self.offer(signal, day, checks, plan)
-            return
+            if self.consider(signal, day, quote, account):
+                return
+
+    def consider(self, signal, day, quote, account):
+        """Check a setup and offer it. False if a check stopped it."""
+        checks, plan = self.check(signal, day, quote, account)
+        self.note("setup", signal=signal.id, setup=signal.setup, checks=checks, plan=plan)
+        why = "; ".join(f"{n}: {d}" for n, s, d in checks if s not in (PASS, NOT_TESTED))
+        if why:
+            self.say(f"{self.clock().astimezone(UK):%H:%M} {setups.NAMES[signal.setup]}, "
+                     f"{'buy' if signal.sign == 1 else 'sell'}, not traded. {why}")
+            return False
+        self.offer(signal, day, checks, plan)
+        return True
 
     def check(self, signal, day, quote, account):
         """([(name, status, detail)], plan)"""
@@ -246,13 +282,18 @@ class Trader:
         if target is not None and (target - entry) * sign <= 0:
             return None, "price is already at the target"
         each = points * quote["rate"]                              # for one CFD unit, in the account's own currency
-        units = min(int(account.equity * r["risk_per_trade"] // each), r["max_contracts"] * UNITS)
-        if units < 1:
-            return None, f"the smallest size risks {each:,.0f}, above the limit"
+        parts = 10 ** self.shape[quote["name"]][1]                 # OANDA may allow parts of a unit
+        units = min(int(account.equity * r["risk_per_trade"] / each * parts) / parts, r["max_contracts"] * UNITS)
+        units = int(units) if parts == 1 else units
+        if units <= 0:
+            return None, f"the smallest size risks {each / parts:,.0f}, above the limit"
         return {"entry": entry, "target": target, "ratio": (target - entry) * sign / points if target is not None else None,
                 "units": units, "risk": each * units}, f"{units} units, {each * units:,.0f} at risk"
 
     def way_out(self, signal, day):
+        if signal.setup == "C":
+            return ("no target: sold at the New York open after RSI(2) closes above 70, usually within a week. "
+                    "It stays open overnight and at weekends")
         if signal.setup == "A":
             return "no target: checked every half hour until New York closes"
         end = setups.deadline(signal.setup, signal.at, day)
@@ -276,7 +317,8 @@ class Trader:
             return self.send(signal, day, plan)
         self.say(f"  You have {ANSWER_SECONDS // 60} minutes in total to answer.")
         end = self.clock() + timedelta(seconds=ANSWER_SECONDS)
-        self.ask_bookmap("long" if signal.sign == 1 else "short", sid, end)
+        if signal.setup != "C":                                    # the Bookmap questions are about the Nasdaq
+            self.ask_bookmap("long" if signal.sign == 1 else "short", sid, end)
         answer = self.ask_before("Type yes to place this demo trade: ", end)
         if (answer or "").strip().lower() != "yes":
             self.note("not approved", signal=sid, answer=answer)
@@ -293,20 +335,20 @@ class Trader:
 
     def place(self, signal, day, seen):
         """Check everything again at the current price, then send one order. Returns why not, or None."""
-        now, sign, stop = self.clock(), signal.sign, signal.stop
-        if now - signal.at > timedelta(seconds=ANSWER_SECONDS) + LATE:
+        now, sign, stop, name = self.clock(), signal.sign, signal.stop, setups.MARKETS[signal.setup]
+        if now - signal.at > timedelta(seconds=ANSWER_SECONDS) + (setups.C_WINDOW if signal.setup == "C" else LATE):
             return "the setup is too old"
         status, why = Evidence(self.macro).macro(day, now)
         if status != PASS:
             return why
-        for c in self.client.candles(NAME, signal.at):
+        for c in self.client.candles(name, signal.at):
             worst, best = float(c["mid"]["l" if sign == 1 else "h"]), float(c["mid"]["h" if sign == 1 else "l"])
             if (worst - stop) * sign <= 0 or seen["target"] is not None and (best - seen["target"]) * sign >= 0:
                 return "price reached the stop or target while waiting"
-        ours, other, account, _ = self.positions()
+        ours, other, account, _ = self.positions(name)
         if ours or other:
-            return "another Nasdaq trade is open"
-        quote = self.quote()
+            return f"another {'S&P 500' if name == C_NAME else 'Nasdaq'} trade is open"
+        quote = self.quote(name=name)
         if quote is None:
             return "the market is not tradeable right now"
         plan, why = self.plan(signal, quote, account)
@@ -314,9 +356,9 @@ class Trader:
             return why
         if abs(plan["entry"] - seen["entry"]) > MAX_DRIFT * abs(seen["entry"] - stop):
             return "the price moved too far while waiting"
-        size, price = min(plan["units"], seen["units"]), lambda p: f"{p:.{self.digits}f}"
+        size, price = min(plan["units"], seen["units"]), lambda p: f"{p:.{self.shape[name][0]}f}"
         client_id = f"{TAG}-{signal.setup}-{int(signal.at.timestamp())}"
-        order = {"type": "MARKET", "instrument": NAME, "units": str(sign * size), "timeInForce": "FOK",
+        order = {"type": "MARKET", "instrument": name, "units": str(sign * size), "timeInForce": "FOK",
                  "positionFill": "OPEN_ONLY", "priceBound": price(plan["entry"]),
                  "stopLossOnFill": {"price": price(stop), "timeInForce": "GTC"},
                  "tradeClientExtensions": {"id": client_id, "tag": TAG, "comment": signal.id}}
@@ -331,13 +373,18 @@ class Trader:
             trade_id = opened["tradeID"]
         except Unreachable:
             trade_id = self.find(client_id)        # never send it twice
-        self.active = {"id": trade_id, "signal": signal.id, "setup": signal.setup, "risk": plan["risk"] * size / plan["units"]}
+        trade = {"id": trade_id, "signal": signal.id, "setup": signal.setup, "risk": plan["risk"] * size / plan["units"]}
+        if signal.setup == "C":
+            self.held = trade
+        else:
+            self.active = trade
         self.note("opened", trade=trade_id, account=self.client.account[-3:], units=sign * size, signal=signal.id,
-                  setup=signal.setup, risk=self.active["risk"])
+                  setup=signal.setup, risk=trade["risk"])
         self.protect(trade_id, plan["target"] is not None)
         trade = self.client.trade(trade_id)
         self.say(f"OPENED on the demo account: {sign * size} units at {float(trade['price']):,.1f}. OANDA holds the stop"
-                 + (" and target." if plan["target"] is not None else ". Keep this window open: the bot makes the exit."))
+                 + (" and target." if plan["target"] is not None else ", also while this computer is off. Run the bot at every "
+                    "New York open, so it can sell." if signal.setup == "C" else ". Keep this window open: the bot makes the exit."))
 
     def find(self, client_id):
         for _ in range(10):
@@ -403,21 +450,92 @@ class Trader:
                 self.note("checked", trade=trade["id"], setup="A", decision="stay")
         return min(15, max(1, (end - now).total_seconds()))
 
+    # --- Setup C, on the S&P 500 ----------------------------------------------------------------
+
+    def daily(self, day):
+        """The S&P 500's daily candles before `day`, or None if they cannot be judged. Asked once a day."""
+        if self.days[0] != day:
+            days = None
+            try:
+                begins = windows(day)["futures_day"][0]
+                days = setups.whole_days(self.fetch(begins - C_HISTORY, begins, "M30", C_NAME), day)
+            except SafetyError as e:
+                self.say(f"OANDA's S&P 500 prices look wrong: {e}")
+            self.days = day, days
+            if days:
+                self.say(f"Setup C: the S&P 500's daily RSI(2) closed at {setups.rsi_two(days)[-1]:.0f}. "
+                         f"It buys after a close below {setups.C_BUY} and sells after one above {setups.C_SELL}.")
+            else:
+                self.say("Setup C cannot be judged today: some of OANDA's daily S&P 500 prices are missing or wrong.")
+        return self.days[1]
+
+    def watch_c(self):
+        """Look after Setup C's open trade. Returns the longest time to wait."""
+        if C_NAME not in self.shape:
+            return 30
+        ours, *_ = self.positions(C_NAME)
+        if self.held and (not ours or ours["id"] != self.held["id"]):
+            self.report_closed(self.held)
+            self.held = None
+        if not ours:
+            return 30
+        if not self.held:
+            opened = next((e for e in self.history() if e["event"] == "opened" and e["trade"] == ours["id"]
+                           and e.get("account") == self.client.account[-3:]), {})
+            self.held = {"id": ours["id"], "signal": ours["clientExtensions"].get("comment"), "setup": "C",
+                         "risk": opened.get("risk")}
+            self.say("Found Setup C's open demo trade.")
+            self.protect(ours["id"], False)
+        now, today = self.clock(), trade_date(self.clock())
+        if not is_trading_day(today):
+            return 30
+        days, (opens, closes) = self.daily(today), windows(today)["new_york"]
+        sell = bool(days) and setups.leave_c(days, trade_date(moment(ours["openTime"])))
+        if sell and opens <= now < closes:
+            self.leave(ours, "RSI(2) closed above 70, so Setup C is finished")
+            return 1
+        words = (f"it will be sold at {opens.astimezone(UK):%H:%M} UK time" if sell and now < opens else
+                 "it will be sold at the next New York open" if sell else
+                 "it stays open, with OANDA holding the stop" + ("" if days else ". Nothing can be decided today"))
+        if (today, words) != self.told_c:
+            self.told_c = today, words
+            self.say(f"Setup C's trade: {words}.")
+        return min(30, max(1, (opens - now).total_seconds())) if sell and now < opens else 30
+
+    def look_c(self, today, opens):
+        """Setup C's one chance a day to buy: just after New York opens. True if time has passed, so everything else must be
+        looked at again."""
+        self.done_c = today
+        ours, other, account, used = self.positions(C_NAME)
+        days = self.daily(today)
+        if ours or "C" in used or not days or setups.rsi_two(days)[-1] >= setups.C_BUY:
+            return False
+        if self.clock() > opens + setups.C_WINDOW:
+            self.say("Too late for Setup C today: it only buys in the first 30 minutes after New York opens.")
+            return False
+        if other:
+            self.say("You have your own S&P 500 trade open in this account, so Setup C is not looking for one.")
+            return False
+        quote = self.quote(name=C_NAME)
+        if quote is None:
+            self.done_c = None                                      # not open yet: look again
+            return True
+        return self.consider(setups.setup_c(days, opens, quote["mid"]), today, quote, account)
+
     def leave(self, trade, why):
         self.say(f"{why}: closing the demo trade.")
         self.note("closing", trade=trade["id"], reason=why)
         self.client.close(trade["id"])
         return 1
 
-    def report_closed(self):
-        trade = self.client.trade(self.active["id"])
-        result = float(trade["realizedPL"]) + float(trade["financing"])
-        risk, setup = self.active.get("risk"), self.active.get("setup")
+    def report_closed(self, mine):
+        """Record a finished trade of the bot. Returns when it closed."""
+        trade = self.client.trade(mine["id"])
+        result, risk, setup = money(trade), mine.get("risk"), mine.get("setup")
         self.note("closed", trade=trade["id"], account=self.client.account[-3:], result=result, setup=setup,
-                  price=trade.get("averageClosePrice"), r=result / risk if risk else None, signal=self.active.get("signal"))
+                  price=trade.get("averageClosePrice"), r=result / risk if risk else None, signal=mine.get("signal"))
         self.say((f"{setups.NAMES[setup]} " if setup else "") + f"CLOSED: {result:+,.2f}"
                  + (f" ({result / risk:+.2f}R)" if risk else "") + " of pretend money.")
-        self.active = None
         return moment(trade["closeTime"])
 
     # --- the score ------------------------------------------------------------------------------
@@ -432,8 +550,7 @@ class Trader:
         for e in events:
             if e["event"] == "opened" and e.get("account") == here and e["trade"] not in closed:
                 if self.client.trade(e["trade"])["state"] == "CLOSED":
-                    self.active = {"id": e["trade"], "signal": e["signal"], "setup": e["setup"], "risk": e["risk"]}
-                    self.report_closed()
+                    self.report_closed({"id": e["trade"], "signal": e["signal"], "setup": e["setup"], "risk": e["risk"]})
 
     # --- Jason's part ---------------------------------------------------------------------------
 
@@ -602,7 +719,7 @@ def main(argv=None):
         if sys.platform == "darwin":        # keep the Mac awake while this runs
             subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
         trader.catch_up()
-        print(f"Watching for Setups {', '.join(setups.ORDER)}. Press Control and C together to stop.")
+        print(f"Watching for Setups {', '.join(setups.ORDER + ('C' if C_NAME in trader.shape else ''))}. Press Control and C together to stop.")
         trader.run()
     except KeyboardInterrupt:
         print("\nStopping.")
@@ -619,9 +736,13 @@ def stop(trader):
     """Never leave an open trade without saying so."""
     try:
         ours, *_ = trader.positions()
+        long = trader.positions(C_NAME)[0] if C_NAME in trader.shape else None
+        if long:
+            print("Setup C's S&P 500 trade stays open, as planned. OANDA holds its stop. Start the bot at the next New York "
+                  "open, or close the trade yourself in OANDA.")
         if not ours:
-            print("The bot has no open trade.")
-        elif input("A demo trade is still open. Type yes to close it now: ").strip().lower() == "yes":
+            print("The bot has no open Nasdaq trade.")
+        elif input("A Nasdaq demo trade is still open. Type yes to close it now: ").strip().lower() == "yes":
             trader.client.close(ours["id"])
             print("Closed.")
         else:

@@ -36,7 +36,7 @@ A gap can still lose more than 1R.
 | MES | $5 | $1.25 |
 
 ## The OANDA demo bot
-The same limits apply, with the demo account's own balance and currency. One "contract" is 2 CFD units ($2 a point, like MNQ), so the largest size is 20 units. Sizes go in steps of 1 unit. Costs use the live spread. The daily count and loss include every trade in that demo account. Outside this bot's control: if the Mac sleeps, crashes or loses internet, OANDA still holds the stop (and Setup B's target), but Setup A's half-hourly exit, Setup B's one-hour exit and the end-of-session close will not happen until it runs again.
+The same limits apply, with the demo account's own balance and currency. Setup C can be open next to a trade of A or B, so up to 1% can be at risk at once, and C stays open overnight: OANDA holds its stop, but a gap can lose more than 0.5%. One "contract" is 2 CFD units ($2 a point, like MNQ), so the largest size is 20 units. Sizes go in steps of 1 unit. Costs use the live spread. The daily count and loss include every trade in that demo account. Outside this bot's control: if the Mac sleeps, crashes or loses internet, OANDA still holds the stop (and Setup B's target), but Setup A's half-hourly exit, Setup B's one-hour exit and the end-of-session close will not happen until it runs again.
 
 Because of the 20-unit maximum, a setup with a near stop can risk less than 0.5%.
 
