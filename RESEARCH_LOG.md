@@ -11,7 +11,7 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 | **Setup B** | E | Opening range gap or retest | Passed on used prices; not in the bot |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
 | dropped | (tried as new Setup C) | London breakout | Failed |
-| dropped | (tried as new Setup C) | Fake move and gap reversal (PO3 + IFVG) | Failed on 5-minute prices; the 1-minute method is untested |
+| dropped | (tried as new Setup C) | Fake move and gap reversal (PO3 + IFVG) | First version failed; an improved one is a lead, not a pass |
 | dropped | A | Little RZY | Failed |
 | dropped | B | Sweep and reversal | Too few trades; still on in the demo bot until its next update |
 | dropped | D | Overnight hold | Failed |
@@ -323,3 +323,18 @@ Logic from a TikTok video, from Jason's recording. Rules, 16 versions and marks:
 - The exact method on 1-minute prices is untested. Its stops would be even smaller, so costs would matter more.
 
 **Decision:** not added to the bot. Setup C is still open.
+
+## Fake move and gap reversal, improved: the check failed, one lead (29 December 2026)
+Jason asked for the video's idea to be improved until it works. The 96 versions, the choice and the check: `data_tools/fake_move_improve.py`, committed in 3e09a1e before the single run. The choice used 2024 and 2025 only; 2026 was the check.
+
+| Version | Trades | Winners | Total R | Without best 5 | Worst drop | By year |
+|---|---|---|---|---|---|---|
+| **Chosen beforehand:** any hour, room, half-height fake move, 3R | 1308 | 383 | 32.4 | 17.4 | 77.4 | 52.8, 32.5, **-52.8** |
+| **Lead, seen afterwards:** any hour, room, any fake move, 2R | 2031 | 739 | 51.4 | 41.4 | 49.0 | 19.2, 10.0, 22.2 |
+
+- **The planned check failed:** the chosen version lost 52.8R in 2026. 30 versions qualified on 2024 and 2025, but only 22 of all 96 made a profit in 2026.
+- **What helped:** "room" (a stop at least 20 times the cost of one fill away) gave a better total in 44 of 48 pairs. That fits the reason the first version failed.
+- **The lead** meets all four usual marks, but it was picked after seeing all three years, one of only 3 in 96 with a profit every year. It is thin: 0.025R a trade (95% range -0.04 to 0.08). With costs 25% higher it made 35.6R, and with 50% higher 13.6R.
+- The lead trades day and night, about 13 times a week, so the bot's 3 trades a day, its New York hours and one trade at a time would all matter.
+
+**Decision:** a lead for Setup C, not added to the bot. It needs prices it was not picked from.
