@@ -65,7 +65,7 @@ VERSIONS = {"A": list(product(("all", "trend", "narrow"), ("2R", "average", "bot
 VERSIONS["B"] = VERSIONS["A"]
 TREND = {"A": ("trend", "2R"), "B": ("trend", "2R"), "C": ("trend", 360, "area")}
 MIXES = ("A", "B", "C", "AB", "AC", "BC", "ABC")
-CHOSEN = None                                                    # the mix, written down after stage 3, before stage 4
+CHOSEN = "AB"                                                    # written down after stage 3, before stage 4
 
 
 class _Until:
