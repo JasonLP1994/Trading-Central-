@@ -68,6 +68,8 @@ OANDA's Nasdaq product is a CFD, **not the NQ/MNQ future**, so this is only a ro
 bash data_tools/get_oanda_prices.sh
 ```
 
+Add the word `older` at the end for 2018 to 2023 instead, then check Setups A and B on them with `python3 -m data_tools.older_test --data <the zip>`.
+
 2. Put the zip in `data/`, then test it:
 
 ```bash

@@ -290,3 +290,19 @@ Rules and marks: `data_tools/london_test.py`, committed in 60c685d before the si
 - Every trade agreed with the raw candles.
 
 **Decision:** not added to the bot. Setup C is still open.
+
+## Improving the setups, stage 1: Setup A improved on practice prices, not proven (29 December 2026)
+Jason asked for the setups to be improved and tested again. The 46 versions and how one is chosen: `data_tools/improve.py`, committed in 4a5202d before the run. It uses 2024 to 2026, which every setup had already seen, so a better number here proves nothing.
+
+| Setup | Versions | Chosen | Total R | Without best 5 | Worst drop | By year |
+|---|---|---|---|---|---|---|
+| **A** (old C) | 12 | First hour only, stop to entry after 1R, target 2R | 12.8 to **25.4** | 2.8 to **15.4** | 13.4 to 10.7 | 13.8, 3.1, 8.5 |
+| **B** (old E) | 18 | The original | 47.8 | 37.8 | 23.7 | 17.1, 27.3, 3.3 |
+| Zone sweep | 16 | None qualified: every version lost in 2025 and without its best 5 | | | | |
+
+- Moving the stop to the entry helped A in all six comparisons and lowered B's total in all nine. The first-hour rule did little by itself (13.1R against 12.8R).
+- Close second for B: gap entries only, 46.5R with a smaller drop (15.9R). Not chosen, because the rule was fixed beforehand.
+- This study uses one average New York spread. That is kind to the zone sweep, which also trades at night: its original shows 0.7R here and -12.2R in its own test.
+- The best of many versions usually looks better than it really is.
+
+**Next, stage 2:** `data_tools/older_test.py` runs A original, A improved and B original once on 2018 to 2023. Rules and marks are committed before those prices are downloaded.

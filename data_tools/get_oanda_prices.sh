@@ -1,7 +1,8 @@
 #!/bin/bash
 # Downloads past Nasdaq prices from an OANDA PRACTICE (demo) account. Run it on your own Mac:
 #
-#     bash ~/Downloads/get_oanda_prices.sh
+#     bash ~/Downloads/get_oanda_prices.sh          2024 up to yesterday
+#     bash ~/Downloads/get_oanda_prices.sh older    2018 to 2023, for checking setups on unseen prices
 #
 # It can only read prices, and only from OANDA's practice address. It cannot place a trade.
 # Your key is typed in hidden, kept in memory only while this runs, and never saved or shown.
@@ -13,6 +14,12 @@ START=1704153600                       # 2 January 2024, the first day in our ho
 STEP=$((17 * 86400))                   # 17 days of 5-minute bars stays under OANDA's 5,000 limit
 NOW=$(date +%s)
 END=$((NOW - NOW % 86400))             # up to midnight (UTC) at the start of today
+LABEL=""
+case "${1:-}" in
+  "") ;;
+  older) START=1514851200; END=1704067200; LABEL="older-" ;;     # 2 January 2018 to the end of 2023
+  *) echo "STOPPED: use no extra word, or the word: older"; exit 1 ;;
+esac
 
 stop() { echo; echo "STOPPED: $1"; [ -n "${WORK:-}" ] && rm -rf "$WORK"; exit 1; }
 trap 'stop "cancelled. Nothing was kept."' INT TERM
@@ -45,7 +52,7 @@ while [ "$FROM" -lt "$END" ]; do
 done
 unset KEY
 echo
-OUT="$HOME/oanda-nas100-$(date +%Y%m%d-%H%M%S).zip"
+OUT="$HOME/oanda-nas100-$LABEL$(date +%Y%m%d-%H%M%S).zip"
 (cd "$WORK" && zip -q -X "$OUT" part-*.json) || stop "could not write the zip file."
 rm -rf "$WORK"
 echo "DONE. Prices saved to: $OUT"
