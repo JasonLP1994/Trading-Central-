@@ -14,7 +14,8 @@ from statistics import fmean
 
 from bot.sessions import is_trading_day, trade_date, windows
 
-ORDER = "BACD"                    # which goes first when several show up together
+ORDER = "BCD"                     # the setups that are switched on, first in line first. A is off: on 29 December 2026
+                                  # Jason kept only the better one of A and B (RESEARCH_LOG.md)
 NAMES = {"A": "SETUP A: opening range breakout", "B": "SETUP B: gap or retest",
          "C": "SETUP C: momentum", "D": "SETUP D: candle range theory"}
 MINUTE, FIVE, HOUR = timedelta(minutes=1), timedelta(minutes=5), timedelta(hours=1)

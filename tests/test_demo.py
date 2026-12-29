@@ -143,8 +143,11 @@ class World:
 
 
 class DemoTests(unittest.TestCase):
-    def start(self, case=B, approve="yes", news="none", story="Calm day", bookmap=("none",), mode="ask"):
+    def start(self, case=B, approve="yes", order="BACD", news="none", story="Calm day", bookmap=("none",), mode="ask"):
         self.setup, self.side, signal = case
+        if order:                                       # A is switched off in the bot, but stays tested
+            self.addCleanup(setattr, setups, "ORDER", setups.ORDER)
+            setups.ORDER = order
         w = self.w = World(list(prices(SEED)), signal + timedelta(seconds=5))
         server = HTTPServer(("127.0.0.1", 0), Pretend)
         server.world = w
@@ -237,7 +240,14 @@ class DemoTests(unittest.TestCase):
         for when, first in (("07-07T14:00", "B"), ("07-21T13:50", "B"), ("07-14T14:00", "B"), ("07-15T14:30", "B")):
             self.go(self.start(("B", "", at(when)), mode="auto"))
             self.assertEqual([o["tradeClientExtensions"]["comment"][0] for o in self.w.orders], [first])
-        self.assertEqual(setups.ORDER, "BACD")
+
+    def test_a_is_switched_off(self):
+        self.assertEqual(setups.ORDER, "BCD")
+        for case in CASES:
+            self.go(self.start(case, mode="auto", order=None))
+            self.assertEqual(len(self.w.orders), case[0] != "A")
+        self.go(self.start(("B", "", at("07-21T13:50")), mode="auto", order=None))          # A and B together
+        self.assertEqual([o["tradeClientExtensions"]["comment"][0] for o in self.w.orders], ["B"])
 
     def test_a_and_b_only_the_first_of_the_day(self):
         for case in (A, B):

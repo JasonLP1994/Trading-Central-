@@ -5,7 +5,8 @@
     python3 -m demo.trader score      show what each setup has made so far, without connecting
 
 The fixed rules in demo/setups.py choose the setup, stop and target. The limits in config/system.json choose the size.
-OANDA holds every stop, and the target of A, B and D. This program closes C by its half-hourly check, D after an hour
+Setup A is switched off (setups.ORDER).
+OANDA holds every stop, and the target of B and D. This program closes C by its half-hourly check, D after an hour
 and everything 5 minutes before New York closes, so it has to stay running while a trade is open. Each day Jason makes the
 MACRO check and types "auto" to let the bot place that day's demo trades, or anything else to approve each one. BOOKMAP is
 always NOT TESTED here: Bookmap shows futures orders, not OANDA's CFD. What Jason sees on Bookmap is saved as a note, to
@@ -145,7 +146,7 @@ class Trader:
         if not today:
             self.say("One of today's New York candles is missing, so this one is skipped.")
             return []
-        if bars[-1].time + setups.FIVE <= opens + timedelta(minutes=135):
+        if set("AB") & set(setups.ORDER) and bars[-1].time + setups.FIVE <= opens + timedelta(minutes=135):
             recent = [b for b in bars if b.time >= opens - RECENT]
             market = Market(FuturesData(Label(NAME, "OANDA", "CFD", 5, "OANDA practice, mid prices", 0), recent),
                             settings(self.config, quote["spread"]))
@@ -611,7 +612,7 @@ def main(argv=None):
         if sys.platform == "darwin":        # keep the Mac awake while this runs
             subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
         trader.catch_up()
-        print("Watching for Setups A, B, C and D. Press Control and C together to stop.")
+        print(f"Watching for Setups {', '.join(setups.ORDER)}. Press Control and C together to stop.")
         trader.run()
     except KeyboardInterrupt:
         print("\nStopping.")

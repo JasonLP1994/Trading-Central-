@@ -7,7 +7,7 @@ Jason dropped three setups and renamed the two that passed. Everything below and
 
 | Name now | Old letter | Setup | Status |
 |---|---|---|---|
-| **Setup A** | C | Opening range breakout with the 1-hour trend, original rules | Passed on 2018 to 2026, but **lost on 2010 to 2017**; in the demo bot from rules v7 |
+| **Setup A** | C | Opening range breakout with the 1-hour trend, original rules | Passed on 2018 to 2026, but **lost on 2010 to 2017**; switched off in the demo bot from rules v7 |
 | **Setup B** | E | Opening range gap or retest, 5-minute candles | Passed on 2018 to 2026, but **lost on 2010 to 2017**; in the demo bot from rules v7 |
 | **Setup C** | (noise area) | Intraday momentum out of the noise area, main version | Passed on 2018 to 2023 and on 2024 to 2026; small profit on 2010 to 2017, but not without its best 5 trades; in the demo bot from rules v7 |
 | **Setup D** | (CRT) | Candle range theory, improved: 1-hour candles, quiet days, liquidity sweep, out after candle 3 | Passed on practice prices, and narrowly on unseen 2010 to 2017 prices; in the demo bot from rules v7 |
@@ -38,10 +38,13 @@ Rules, choices and exam were saved before each result: `data_tools/improve_four.
 | D | +17.2R, narrow PASS (seen before) | +51.0R | +46.1R | 16.5R |
 | **Bot with A, B, C, D** | **-35.3R, FAIL** | +79.1R | +86.9R | **72.7R** |
 | Bot with C and D only | +35.4R | +99.0R | +70.4R | 34.5R |
+| Bot with B, C and D | +21.8R | +90.6R | +91.6R | 49.5R |
+| Bot with A, C and D | -20.0R | +110.7R | +56.2R | 58.9R |
 
 - The older research code gives -34.5R for the same bot, so this is not a program error. Without any costs it made only +41.9R in those years.
 - 2015 and 2016 did the damage. Calmer markets explain only part of it: days after a very calm fortnight (average daily move under 0.8%) lost 32R, but the liveliest days lost 48R too.
-- The row with C and D only was calculated AFTER seeing the exam. It is hindsight, not a test. It made a profit in 15 of 17 years; all four together in 13.
+- The rows with fewer setups were calculated AFTER seeing the exam. They are hindsight, not a test. C and D made a profit in 15 of 17 years; B, C and D in 13; all four in 13.
+- **Jason's choice for the demo bot: B, C and D.** Of A and B, B did better beside C and D.
 - All free prices from November 2010 to November 2026 have now been used. A new idea for these setups can only be tested fairly on new prices, such as the demo account.
 
 ## Demo bot, rules v7: does it do what was tested? (29 December 2026)

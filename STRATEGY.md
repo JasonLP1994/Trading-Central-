@@ -31,7 +31,7 @@ Measured on the last 20 finished 15-minute moves. **Efficiency** is the net move
 The playbook (page 6) also leaves its detection thresholds as a research task. So the current version is called a stand-in, `trend_pullback_proxy`. It needs an IMBALANCE, a line through the last two swing lows of an up-trend, a touch and rejection of that line, and a target that projects the pullback's height beyond the high. Short trades mirror this. It can be backtested but **cannot** pass the checklist in paper trading.
 
 ## The demo bot's setups: A, B, C and D
-**Status: OANDA demo only.** They passed tests on past prices, which is not proof. Results and warnings: `RESEARCH_LOG.md`. Code: `demo/setups.py`, which follows the tested research files exactly. Buys shown; sells are the mirror. New York time.
+**Status: OANDA demo only.** Good past results are not proof. Results and warnings: `RESEARCH_LOG.md`. Code: `demo/setups.py`, which follows the tested research files exactly. Buys shown; sells are the mirror. New York time.
 
 | | Entry | Stop | Way out |
 |---|---|---|---|
@@ -40,7 +40,8 @@ The playbook (page 6) also leaves its detection thresholds as a research task. S
 | **C** momentum | on a half hour from 10:00 to 15:30, price is further above the open than its 14-day usual move, and above the day's average price | the other side of the usual move | a half-hourly check finds price back inside the usual move or below the day's average, or 15:55 |
 | **D** candle range theory | an hour that sweeps the low of the hour before and every price since 6:30, closes back inside, while the day is still quiet by C's measure; once a day | 4 ticks below that hour's low; at least 20 fill costs away | the high of the hour before, or one hour later |
 
-- One trade at a time, at most 3 a day for all setups together. If several show up at once: B, A, C, D.
+- **A is switched off** (29 December 2026): Jason kept only the better one of A and B. The bot trades B, C and D.
+- One trade at a time, at most 3 a day for all setups together. If several show up at once: B, C, D.
 - The 2:1 minimum belongs to the playbook setups. A and B aim for 2:1, C has no target and D's target is usually less than its risk. Jason accepted this on 29 December 2026.
 - No trade if price moved more than a quarter of the stop distance before the order, or if a setup is seen more than 90 seconds after its candle closed.
 - If C's check cannot be made for 5 minutes, the trade is closed.

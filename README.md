@@ -95,16 +95,17 @@ Each day it asks for your market story and news times, then how to trade:
 - **`auto`**: the bot places that day's trades by itself when a setup passes every check.
 - **anything else**: it shows each plan and places the trade only if you type `yes` within 4 minutes.
 
-It waits for four setups. When several show up at once, the order is B, A, C, D:
+It waits for three setups. When several show up at once, the order is B, C, D:
 
 | Setup | When it looks (New York time) | How the trade ends |
 |---|---|---|
-| **B**: gap or retest | 9:50 to 11:30 | stop, target of 2 times the risk, or 15:55 |
-| **A**: opening range breakout with the 1-hour trend | 9:50 to 11:45 | stop, target of 2 times the risk, or 15:55 |
+| **B**: gap or retest | 9:50 to 11:30, once a day | stop, target of 2 times the risk, or 15:55 |
 | **C**: momentum | every half hour, 10:00 to 15:30 | stop, or the bot closes it at a half-hourly check |
 | **D**: candle range theory | every hour, 10:00 to 15:00, once a day | stop, target, or after one hour |
 
-Before every order it checks everything again at the current price. OANDA holds the stop, and the target of A, B and D. **The bot makes the other exits itself, and only while it is running**, so keep the Mac on and the window open while a trade is open. If it is restarted, it finds its open trade and carries on.
+Setup A is switched off since 29 December 2026: B was the better one of the two. Its code stays in `demo/setups.py`.
+
+Before every order it checks everything again at the current price. OANDA holds the stop, and the target of B and D. **The bot makes the other exits itself, and only while it is running**, so keep the Mac on and the window open while a trade is open. If it is restarted, it finds its open trade and carries on.
 
 See what each setup has made so far (no key needed):
 
@@ -148,7 +149,7 @@ Setup scores come from the backtests. Drawn trades include costs but not overnig
 |---|---|
 | `bot/` | sessions, data checks, indicators, regime, setups, checklist, risk, simulated orders |
 | `backtesting/` | the replay engine and performance measures |
-| `demo/` | the OANDA practice bot and its four setups (`demo/setups.py`) |
+| `demo/` | the OANDA practice bot and its setups (`demo/setups.py`) |
 | `data_tools/` | the Databento cost check and download, and the OANDA practice prices |
 | `config/` | settings, holiday calendar, approved rule version and change history |
 | `dashboard/` | the private web page |
