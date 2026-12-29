@@ -10,6 +10,8 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 | **Setup A** | C | Opening range breakout with the 1-hour trend | Passed narrowly; in the demo bot |
 | **Setup B** | E | Opening range gap or retest | Passed on used prices; not in the bot |
 | **Setup C** | (9 a.m. model) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
+| candidate for C | (noise area) | Intraday momentum out of the noise area | Passed on 2018 to 2023 and on 2024 to 2026; waiting for Jason; not in the bot |
+| dropped | (tried as new Setup C) | Doji pullback on 1-minute Heikin Ashi candles | Failed, even before costs |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
 | dropped | (tried as new Setup C) | London breakout | Failed |
 | dropped | (tried as new Setup C) | Fake move and gap reversal (PO3 + IFVG) | First version failed; an improved one is a lead, not a pass |
@@ -410,3 +412,37 @@ Versions and marks: `data_tools/older_test.py`, first locked in 5aa8371, then ch
 - Checks: all 2,456 trades matched the rules; a separate calculation gave the same totals; following each trade on 1-minute candles changed none, because no 5-minute candle held both a stop and a target.
 
 **Decision:** A original and B are ready for a demo update, which Jason has not approved yet. These prices are now used and cannot be an exam again.
+
+## Doji pullback, tried as the new Setup C: failed (29 December 2026)
+Logic from Joovier's TikTok video "The 1 minute scalping strategy", from Jason's recording. Rules, 16 versions and marks: `data_tools/doji_test.py`, committed in 707c0eb before the single run. histdata.com 1-minute prices, 2018 to 13 November 2026; index CFD, not futures; MACRO, news and BOOKMAP not tested.
+
+| Period | Trades | Winners | Total R | Without best 5 |
+|---|---|---|---|---|
+| 2018 to 2023 | 2,401 | 42% | -367.9 | -372.9 |
+| 2024 to 2026 | 1,186 | 46% | -90.0 | -95.0 |
+
+- **It made nothing even with no costs at all** (-12.3R over 3,592 trades), so cheaper trading would not save it. The middle stop was 8 points, so costs then take about a sixth of the risk.
+- None of the 16 versions qualified on 2018 to 2023. The best in 2024 to 2026 made 9.7R, and lost without its best 5.
+- **The rules found the video's own trade**: the doji of 10:23 New York on 4 December 2025, which won. One winning example does not show the average.
+- Checks: every trade matched the rules, and a separate calculation gave -457.9R in total.
+
+**Decision:** not added to the bot.
+
+## Intraday momentum out of the noise area: passed twice (29 December 2026)
+Idea from Zarattini, Aziz and Barbon, ["Beat the Market"](https://ideas.repec.org/p/chf/rpseri/rp2497.html), Swiss Finance Institute paper 24-97, written for the S&P 500. **The paper could not be opened from here**, so the rules follow published summaries and may differ in details. Rules, 16 versions and marks: `data_tools/noise_area_test.py`, committed in b23a2b6 before the single run. histdata.com prices with OANDA's spread; index CFD, not futures; MACRO, news and BOOKMAP not tested.
+
+| Main version | Trades | Winners | Total R | Without best 5 | Worst drop | By year |
+|---|---|---|---|---|---|---|
+| **2018 to 2023: PASS** | 1,677 | 38% | 50.3 | 32.4 | 7.4 | 18.9, 1.2, 7.9, 12.6, 4.8, 5.0 |
+| **2024 to 13 November 2026: PASS** | 869 | 38% | 25.2 | 10.0 | 5.5 | 14.5, 7.1, 3.7 |
+
+- **Together:** 75.5R, average 0.030R a trade, 95% range 0.011 to 0.050. It is the first setup here with a range clearly above zero.
+- All 16 versions made a profit in both periods, and 14 qualified on 2018 to 2023. The chosen one (hold to the end of the day, stop at the middle of the area) also passed, with more profit (36.8R in 2024 to 2026) but a worst drop of 19.9R and a small loss in 2026. The main version is preferred: it was named first and its drops are much smaller.
+- **Costs:** twice as high 46.4R; three times as high 18.2R, and -0.5R without its best 5. It trades often for small gains (average win 0.47R, average loss 0.24R), so costs matter.
+- **It leans on big days:** the best 20 trades made 57.2R of the 75.5R.
+- **It does not balance A and B.** It trades on 803 of A's days and 1,475 of B's, their results move together (correlation 0.5 and 0.4), and it lost on their losing days. All three gain when New York keeps moving one way.
+- Buys 41.2R, sells 34.3R.
+- Checks: OANDA prices for 2024 to 29 December 2026 gave 24.6R; a second program on 1-minute candles gave the same 75.5R; giving the same trades a random side 200 times made -31.9R on average and 37.4R at best.
+- About ten setup ideas have now been tested on these prices, so some luck in picking the best is still possible.
+
+**Decision:** candidate for Setup C, waiting for Jason. The bot would need two new parts: the half-hour looks with their moving exit, and up to 3 trades a day from one setup.
