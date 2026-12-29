@@ -4,7 +4,7 @@ Status: draft
 Source: MISSING
 
 The idea: price builds a range, makes a false break of one side, then moves the other way.
-It cannot be coded until each part has an exact definition.
+Our own first version is described in `STRATEGY.md` (Setup B) and coded in `bot/setups.py`. The questions below are what the original source must settle.
 
 ## Open questions
 - Accumulation: which hours form the range, and how narrow must it be?

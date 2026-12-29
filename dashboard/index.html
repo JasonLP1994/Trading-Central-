@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading Lab</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f5f3;--card:#fff;--ink:#191919;--soft:#5f5f5f;--line:#dededb;--series:#257de0;--good:#0aac23;--warn:#fbb315;--bad:#dc3c3d}
+@media(prefers-color-scheme:dark){:root{--bg:#101010;--card:#191919;--ink:#efefef;--soft:#a5a5a5;--line:#353535;--series:#338ced}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1120px;margin:auto;padding:20px 16px 60px;display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+main>*{min-width:0}.wide{grid-column:1/-1}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr)}}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}h1{font-size:24px;margin:0}h2{font-size:17px;margin:0 0 12px}
+.soft{color:var(--soft);font-size:14px}.tag{border:1px solid var(--line);border-radius:6px;padding:3px 9px;font-size:14px;font-weight:600}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:14px}.tiles b{display:block;font-size:23px}
+label{display:block;font-size:14px;color:var(--soft);margin:10px 0}label.row{display:flex;gap:8px;align-items:center}
+input:not([type=checkbox]),select,textarea{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:7px}
+input[type=checkbox]{width:20px;height:20px}button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:7px;border:1px solid var(--ink);background:var(--ink);color:var(--card);cursor:pointer}
+:focus-visible{outline:3px solid var(--series);outline-offset:2px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--soft);font-weight:500}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;min-height:28px}ol{padding-left:22px;margin:10px 0}li{margin:4px 0;overflow-wrap:anywhere}
+.s::before{display:inline-block;width:1.3em;font-weight:700}.PASS::before,.CLOSED::before{content:"✓";color:var(--good)}.WAIT::before,.OPEN::before,.READY::before{content:"◷";color:var(--warn)}.FAIL::before,.REJECTED::before{content:"✕";color:var(--bad)}
+#message{display:none;border-left:4px solid var(--warn)}svg{display:block;width:100%;height:auto;touch-action:pan-y}#tip{min-height:24px}
+</style></head><body><main>
+<header class="wide"><h1>Trading Lab</h1><span class="tag">Paper trading only</span><span class="soft" id="meta"></span></header>
+<section class="wide" id="message" role="status"></section>
+<section><h2>Today (UK time)</h2><div id="sessions"></div></section>
+<section><h2>Price file</h2><p id="feed"></p><button id="update">Check price file again</button></section>
+<section class="wide"><h2>Paper results</h2><div class="tiles" id="tiles"></div><div id="chart"></div><p class="soft" id="tip"></p><div class="scroll" id="groups"></div></section>
+<section><h2>1. Today's market story</h2><div id="macro"></div></section>
+<section><h2>2. Bookmap check</h2><div id="bookmap"></div></section>
+<section class="wide"><h2>Opportunities and journal</h2><label>Show<select id="filter"><option value="">All</option><option>WAIT</option><option>OPEN</option><option>CLOSED</option><option>REJECTED</option></select></label><div id="journal"></div></section>
+<section class="wide"><h2>Latest backtest comparison</h2><p class="soft" id="cmeta"></p><div class="scroll" id="comparison"></div></section>
+</main><script>
+const key=new URLSearchParams(location.search).get('key')||'',$=id=>document.getElementById(id);let S,open=new Set();
+function el(tag,props={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props))k.startsWith('aria')||k==='role'?e.setAttribute(k,v):e[k]=v;e.append(...kids.filter(k=>k!=null));return e}
+const num=(v,d=2)=>v==null?'n/a':v.toFixed(d),pct=v=>v==null?'n/a':Math.round(v*100)+'%';
+const uk=t=>new Date(t.replace(' ','T')).toLocaleString('en-GB',{timeZone:'Europe/London',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+const names={amd_reversal:'AMD reversal',trend_pullback_proxy:'Trend pullback (stand-in)'},name=n=>names[n]||n;
+function say(t){$('message').style.display=t?'block':'none';$('message').textContent=t||''}
+async function call(path,body){try{const r=await fetch(path,{method:body?'POST':'GET',headers:{'X-Key':key,'Content-Type':'application/json'},body:body&&JSON.stringify(body)});const j=await r.json();if(!r.ok){say(j.error);return false}S=j;say('');draw();return true}catch{say('The dashboard has stopped. Start it again on your computer.');return false}}
+function table(heads,rows){return el('table',{},el('thead',{},el('tr',{},...heads.map(h=>el('th',{textContent:h})))),el('tbody',{},...rows.map(r=>el('tr',{},...r.map(c=>el('td',{textContent:c}))))))}
+function field(label,input){return el('label',{},label,input)}
+function pick(...o){return el('select',{},...o.map(([v,t])=>el('option',{value:v,textContent:t})))}
+function chart(trades){const box=$('chart');box.replaceChildren();$('tip').textContent='';if(trades.length<2){$('tip').textContent='The results line appears after two finished paper trades.';return}
+ let t=0;const pts=[0,...trades.map(x=>t+=x.r)],W=Math.max(300,box.clientWidth||1000),H=240,L=48,R=16,lo=Math.min(...pts),hi=Math.max(...pts),x=i=>L+i*(W-L-R)/(pts.length-1),y=v=>16+(hi-v)*(H-40)/((hi-lo)||1);
+ const N='http://www.w3.org/2000/svg',s=(n,a)=>{const e=document.createElementNS(N,n);for(const k in a)e.setAttribute(k,a[k]);return e};
+ const svg=s('svg',{viewBox:`0 0 ${W} ${H}`,role:'img',tabindex:0,'aria-label':`Running total after ${trades.length} trades: ${num(t)} R`});
+ for(const v of new Set([lo,0,hi])){svg.append(s('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:'var(--line)'}));const l=s('text',{x:4,y:y(v)+5,fill:'var(--soft)','font-size':14});l.textContent=num(v,1)+'R';svg.append(l)}
+ svg.append(s('polyline',{points:pts.map((v,i)=>x(i)+','+y(v)).join(' '),fill:'none',stroke:'var(--series)','stroke-width':2.5,'stroke-linejoin':'round'}));
+ const hair=s('line',{y1:16,y2:H-24,stroke:'var(--soft)',visibility:'hidden'}),dot=s('circle',{r:5,fill:'var(--series)',stroke:'var(--card)','stroke-width':2,visibility:'hidden'});svg.append(hair,dot);let at=pts.length-1;
+ const show=i=>{at=Math.max(0,Math.min(pts.length-1,i));hair.setAttribute('x1',x(at));hair.setAttribute('x2',x(at));dot.setAttribute('cx',x(at));dot.setAttribute('cy',y(pts[at]));for(const e of[hair,dot])e.setAttribute('visibility','visible');$('tip').textContent=at?`${num(pts[at])}R total after trade ${at} (${num(trades[at-1].r)}R, ${name(trades[at-1].setup)}, ${uk(trades[at-1].time)})`:'0R at the start'};
+ svg.onpointermove=svg.onpointerdown=e=>{const b=svg.getBoundingClientRect();show(Math.round(((e.clientX-b.left)*W/b.width-L)/((W-L-R)/(pts.length-1))))};svg.onfocus=()=>show(at);svg.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();show(at+d)}};box.append(svg)}
+function macro(){const box=$('macro');if(S.macro_done){box.replaceChildren(el('p',{textContent:'Recorded for today. It cannot be changed afterwards.'}));return}if(!S.sessions.length){box.replaceChildren(el('p',{textContent:'US markets are closed today.'}));return}if(box.firstChild?.tagName==='FORM')return;
+ const note=el('textarea',{rows:3,required:true}),ev=el('input',{placeholder:'13:30, 19:00'}),ok=el('input',{type:'checkbox'});
+ box.replaceChildren(el('form',{onsubmit:e=>{e.preventDefault();call('/api/macro',{day:S.today,note:note.value,events:ev.value,understood:ok.checked})}},field('What is the story today?',note),field('Major event times (UK), separated by commas',ev),el('label',{className:'row'},ok,'I understand the market story'),el('button',{textContent:"Save today's story"})))}
+function bookmap(){const box=$('bookmap'),live=S.opportunities.filter(o=>o.status==='WAIT'&&o.setup==='amd_reversal'&&o.checks.every(c=>c[1]!=='WAIT'||['MACRO','BOOKMAP'].includes(c[0]))&&Date.now()<new Date(o.signal_time).getTime()+S.valid_minutes*6e4);
+ if(!live.length){box.replaceChildren(el('p',{textContent:'No setup is waiting for a Bookmap check.'}),el('p',{className:'soft',textContent:`A setup can be checked for ${S.valid_minutes} minutes after it appears.`}));return}if(box.dataset.ids===live.map(o=>o.signal_id).join()&&box.firstChild?.tagName==='FORM')return;box.dataset.ids=live.map(o=>o.signal_id).join();
+ const id=pick(...live.map(o=>[o.signal_id,`${o.side} ${name(o.setup)}, ${uk(o.signal_time)}`])),con=el('input',{required:true,placeholder:'MNQH2027'}),time=el('input',{type:'datetime-local',required:true}),who=pick(['none','No large bubbles'],['buyers','Large green (buying)'],['sellers','Large red (selling)']),resp=pick(['flat','Did not move'],['up','Rose'],['down','Fell']),note=el('input');
+ box.replaceChildren(el('form',{onsubmit:e=>{e.preventDefault();call('/api/bookmap',{signal_id:id.value,contract:con.value,market_time:time.value,aggressor:who.value,response:resp.value,note:note.value}).then(ok=>ok&&S.has_file&&call('/api/update',{x:1}))}},field('Setup',id),field('Contract shown in Bookmap',con),field('Time shown on the Bookmap chart (UK)',time),field('Large bubbles',who),field('What price did next',resp),field('Note (optional)',note),el('button',{textContent:'Save Bookmap check'})))}
+function journal(){const f=$('filter').value,rows=S.opportunities.filter(o=>!f||o.status===f);$('journal').replaceChildren(...(rows.length?rows.map(o=>{
+ const lesson=el('input',{value:o.lesson}),rules=el('input',{value:o.rules_followed}),shot=el('input',{value:o.screenshot,placeholder:'research/screenshots/…'});
+ const d=el('details',{open:open.has(o.signal_id)},el('summary',{},el('span',{className:'s '+o.status,textContent:o.status}),` ${o.side} ${name(o.setup)}, ${uk(o.signal_time)}${o.r!=null?', '+num(o.r)+'R':''}`),
+ el('p',{className:'soft',textContent:`${o.contract}, ${o.regime}, rules ${o.rules}, data: ${o.source}`}),
+ o.entry!=null?el('p',{textContent:`Entry ${num(o.entry)}, stop ${num(o.stop)}, target ${num(o.target)}, ${num(o.ratio,1)}:1, ${o.contracts} contract(s)`}):null,
+ o.exit_reason?el('p',{textContent:'Outcome: '+o.exit_reason}):null,
+ el('ol',{},...o.checks.map(c=>el('li',{},el('span',{className:'s '+c[1],textContent:`${c[0]}: ${c[1]}`}),' – '+c[2]))),
+ el('form',{onsubmit:e=>{e.preventDefault();call('/api/note',{signal_id:o.signal_id,lesson:lesson.value,rules_followed:rules.value,screenshot:shot.value})}},field('Rules followed or broken',rules),field('Lesson learned',lesson),field('Screenshot file',shot),el('button',{textContent:'Save note'})));
+ d.ontoggle=()=>d.open?open.add(o.signal_id):open.delete(o.signal_id);return d}):[el('p',{textContent:'Nothing here yet.'})]))}
+function draw(){const s=S.summary,c=S.comparison;$('meta').textContent=`${S.now} UK · rules ${S.rules}`;
+ $('sessions').replaceChildren(...(S.sessions.length?[table(['Session','Starts','Ends','Now'],S.sessions.map(x=>[x.name,x.start,x.end,x.active?'Open':''])),S.early_close?el('p',{textContent:'New York closes early today.'}):null].filter(Boolean):[el('p',{textContent:'US markets are closed today.'})]));
+ $('feed').textContent=S.feed?`${S.feed.contract}: last finished bar ${S.feed.last_bar}, ${S.feed.age} minutes old, feed delay ${S.feed.delay} min.${S.feed.stale?' STALE: no new trade can start.':''}`:S.has_file?'Not checked yet.':'No price file. Start the dashboard with --data to use one.';$('update').hidden=!S.has_file;
+ $('tiles').replaceChildren(...[['Trades',s.trades],['Win rate',pct(s.win_rate)],['Average per trade',num(s.expectancy_r)+(s.trades?'R':'')],['Profit factor',num(s.profit_factor)],['Biggest drop',num(s.max_drawdown_r)+'R'],['Longest losing run',s.consecutive_losses]].map(([k,v])=>el('div',{},el('span',{className:'soft',textContent:k}),el('b',{textContent:v}))));
+ chart(S.trades);const g=[...Object.entries(S.by_setup).map(([k,v])=>[name(k),v]),...Object.entries(S.by_regime)];$('groups').replaceChildren(...(g.length?[table(['Group','Trades','Win rate','Average R'],g.map(([k,v])=>[k,v.trades,pct(v.win_rate),num(v.expectancy_r)]))]:[]));
+ macro();bookmap();journal();
+ $('cmeta').textContent=c?`${c.fake?'FAKE RANDOM DATA: shows the code runs, nothing about the strategies. ':''}${c.source}, ${c.contract}, rules ${c.rules}. Macro and Bookmap not tested. Figures are tuning / unseen.`:'Run the compare command to fill this in.';
+ $('comparison').replaceChildren(...(c?[table(['Setup','Experiment','Trades','Win rate','Average R','Profit factor','Max drop R'],c.rows.map(r=>[name(r.setup),r.experiment,...[['trades',v=>v],['win_rate',pct],['expectancy_r',num],['profit_factor',num],['max_drawdown_r',num]].map(([k,f])=>f(r.tuning[k])+' / '+f(r.unseen[k]))]))]:[]))}
+$('update').onclick=()=>call('/api/update',{x:1});$('filter').onchange=journal;call('/api/state');setInterval(()=>{const a=document.activeElement;if(!a||!['INPUT','TEXTAREA','SELECT'].includes(a.tagName))call('/api/state')},60000);
+</script></body></html>

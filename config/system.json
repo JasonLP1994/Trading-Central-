@@ -1,0 +1,32 @@
+{
+  "mode": "paper",
+  "account": {"starting_cash": 50000, "currency": "USD"},
+  "instruments": {
+    "NQ":  {"exchange": "CME", "tick": 0.25, "point_value": 20, "commission_per_side": 2.50},
+    "MNQ": {"exchange": "CME", "tick": 0.25, "point_value": 2,  "commission_per_side": 0.75},
+    "ES":  {"exchange": "CME", "tick": 0.25, "point_value": 50, "commission_per_side": 2.50},
+    "MES": {"exchange": "CME", "tick": 0.25, "point_value": 5,  "commission_per_side": 0.75}
+  },
+  "indicators": {"bollinger_length": 20, "bollinger_deviations": 2.0, "atr_length": 14, "pivot_bars": 3},
+  "session": {
+    "observe_minutes": 15,
+    "last_entry_minutes_before_close": 60,
+    "flatten_minutes_before_close": 5
+  },
+  "regime": {"lookback_15m": 20, "imbalance_efficiency": 0.35, "balance_efficiency": 0.20,
+             "momentum_bars_15m": 5, "trend_length_1h": 20},
+  "setups": {
+    "amd_reversal": {
+      "enabled": true, "sweep_window_bars": 6, "displacement_atr": 0.6, "fvg_search_bars": 10,
+      "stop_buffer_ticks": 4, "required_confirmations": ["displacement", "ifvg"]
+    },
+    "trend_pullback_proxy": {
+      "enabled": true, "verified_little_rzy_geometry": false,
+      "max_pivot_age_bars": 60, "touch_atr": 0.25, "stop_buffer_ticks": 4
+    }
+  },
+  "risk": {"risk_per_trade": 0.005, "max_daily_loss": 0.02, "max_trades_per_day": 3, "max_contracts": 10,
+           "min_reward_to_risk": 2.0, "break_even_after_1r": false},
+  "execution": {"slippage_ticks": 1, "target_trade_through_ticks": 1, "paper_signal_valid_minutes": 30},
+  "disabled_checks": []
+}

@@ -3,7 +3,7 @@ import csv
 import math
 import random
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 COLUMNS = ("timestamp", "open", "high", "low", "close", "volume")
@@ -19,20 +19,32 @@ class Bar:
     volume: float
 
 
-def load_csv(path):
+def parse_time(text, zone=None):
+    """ISO text or Unix seconds. With `zone`, plain times are read in it; aware times become UTC."""
+    if text.strip().isdigit():
+        return datetime.fromtimestamp(int(text), timezone.utc)
+    time = datetime.fromisoformat(text)
+    if time.tzinfo is None and zone:
+        time = time.replace(tzinfo=zone)
+    return time.astimezone(timezone.utc) if time.tzinfo else time
+
+
+def load_csv(path, zone=None):
     """Read bars from a CSV and reject bad data instead of guessing."""
     bars = []
-    with open(path, newline="") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
+        names = [n.strip().lower() for n in reader.fieldnames or ()]
+        reader.fieldnames = ["timestamp" if n in ("time", "ts_event") else n for n in names]
         missing = set(COLUMNS) - set(reader.fieldnames or ())
         if missing:
             raise ValueError(f"{path} is missing columns: {', '.join(sorted(missing))}")
         for row in reader:
             line = reader.line_num
             try:
-                bar = Bar(datetime.fromisoformat(row["timestamp"]),
+                bar = Bar(parse_time(row["timestamp"], zone),
                           *(float(row[c]) for c in COLUMNS[1:]))
-            except (TypeError, ValueError) as e:
+            except (AttributeError, TypeError, ValueError) as e:
                 raise ValueError(f"{path} line {line}: {e}") from e
             prices = (bar.open, bar.high, bar.low, bar.close)
             if not all(math.isfinite(v) for v in (*prices, bar.volume)):

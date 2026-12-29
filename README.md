@@ -1,47 +1,71 @@
 # Trading Lab
 
-Study traders, turn their ideas into exact rules, and test those rules before risking money.
+Jason's system for studying traders, turning ideas into exact rules, and testing them on simulated money.
 **Paper trading only: nothing here can place a real order.** For education, not financial advice.
 
-## Try it
-Needs Python 3.10 or newer, with nothing else to install. Run from this folder.
+Markets: Nasdaq 100 futures (NQ, MNQ) first, then S&P 500 (ES, MES).
+
+## Start here
+You need Python 3.11 or newer (`python3 --version`), from python.org. There is nothing else to install. Run commands from this folder.
+
+Check everything works:
+
+```bash
+python3 -m unittest
+```
 
 Make fake practice data:
 
 ```bash
-python -m bot.main sample-data
+python3 -m bot.main fake-futures
 ```
 
-Test a strategy on it:
+Test both setups and every filter on it:
 
 ```bash
-python -m bot.main backtest --strategy bollinger --data data/sample.csv
+python3 -m bot.main compare --data data/fake-futures.csv
 ```
 
-Run the checks:
+Open the dashboard (add `--lan` to reach it from an iPad on the same trusted Wi-Fi):
 
 ```bash
-python -m unittest
+python3 -m bot.main dashboard
 ```
 
-Real price data is a CSV in `data/` with the columns `timestamp,open,high,low,close,volume`
-(timestamps like `2026-01-05T09:30:00`, oldest first). Add `--save` to record the trades in the local database.
+## Using real prices
+1. Save 5-minute bars as a CSV in `data/`, with columns `time, open, high, low, close, volume`. Include overnight trading and at least five days.
+2. Say exactly what the file is (use `CONTINUOUS` as the contract for a joined-up backtest file):
 
-## Strategies
-| Strategy | Status | Code |
-|---|---|---|
-| bollinger | draft | starter rules |
-| vwap | draft | starter rules |
-| amd | draft | waiting for exact rules |
-| market-structure | draft | waiting for exact rules |
-| fabio | draft | waiting for source material |
+```bash
+python3 -m bot.main label-data --data data/mnq.csv --instrument MNQ --contract MNQH2027 --source "TradingView export" --delay 10
+```
+
+3. Backtest it with `compare`, or use it for paper trading:
+
+```bash
+python3 -m bot.main dashboard --data data/mnq.csv
+```
+
+If the file's times have no time zone, add `--timezone America/New_York` (or the right zone).
+
+## A paper-trading day
+1. Write the briefing: `python3 -m bot.main brief --data data/mnq.csv`.
+2. On the dashboard, record today's market story and major event times.
+3. After the first 15 minutes of New York, export a fresh file and press **Check price file again**.
+4. If a setup is waiting, look at Bookmap and record what you see. You have 30 minutes from the setup.
+5. A trade can only start on the first bar that opens *after* you recorded your checks.
+6. Export again later to see the result, then write the lesson.
 
 ## Folders
-- `research/`: transcripts and screenshots (kept local, not uploaded) and trader profiles
-- `strategies/`: one folder per strategy, with its rules in words and in code
-- `bot/`: price data, signals, risk limits and simulated orders
-- `backtesting/`: runs a strategy over past prices and measures it
-- `database/`: local trade record
-- `dashboard/`: not built yet
-- `reports/`: backtest results (kept local)
-- `tests/`: checks that the code behaves
+| Folder | What it holds |
+|---|---|
+| `bot/` | sessions, data checks, indicators, regime, setups, checklist, risk, simulated orders |
+| `backtesting/` | the replay engine and performance measures |
+| `config/` | settings, holiday calendar, approved rule version and change history |
+| `dashboard/` | the private web page |
+| `database/` | the journal (kept on your computer) |
+| `strategies/`, `.claude/skills/` | strategy notes and Claude's working guides |
+| `research/`, `reports/`, `data/` | your material and results (contents kept off GitHub) |
+| `tests/` | automated checks |
+
+More: [STRATEGY.md](STRATEGY.md), [RISK_MANAGEMENT.md](RISK_MANAGEMENT.md), [RESEARCH_LOG.md](RESEARCH_LOG.md), [ROADMAP.md](ROADMAP.md)

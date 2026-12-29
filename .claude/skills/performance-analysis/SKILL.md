@@ -3,7 +3,7 @@ name: performance-analysis
 description: Explain backtest or paper-trading results in plain English and judge how far to trust them. Use when the user asks how a strategy did or why it is losing.
 ---
 # Performance analysis
-1. Read the report in `reports/`, and the trades in `database/trades.db` if saved. Keep separate runs and periods apart.
+1. Read the comparison report and CSV in `reports/`, or the paper journal on the dashboard. Keep separate runs and periods apart.
 2. Start with the verdict in one sentence: promising, not working, or not enough evidence.
 3. Explain average R, profit factor, biggest drop and number of trades. Win rate alone says little.
 4. Compare the tuning and unseen periods. A large fall suggests over-fitting.
