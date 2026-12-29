@@ -14,6 +14,8 @@ Read before working: `STRATEGY.md` (rules), `RISK_MANAGEMENT.md` (limits), `RESE
 - AI-written commentary never places, sizes or approves a trade. Only the fixed rules in `bot/` do.
 - Do not enter Jason's macro story or Bookmap observation. Those checks belong to Jason alone.
 
+- Databento: show Jason the exact `cost` and get a clear yes for that amount before every `download`. Never raise the $25 cap in `data_tools/databento_history.py` without asking.
+
 ## Changing rules
 - Files listed in `RULE_FILES` (`bot/config.py`) control trades. After any change the system refuses to run until it is approved.
 - Explain the change and its evidence, get Jason's agreement, run `python3 -m bot.main approve-rules --note "why"`, then run the tests before committing. Never approve silently.

@@ -48,6 +48,17 @@ python3 -m bot.main dashboard --data data/mnq.csv
 
 If the file's times have no time zone, add `--timezone America/New_York` (or the right zone).
 
+## Real history from Databento
+Databento needs an account **and a payment card**. New accounts get $125 of credit for 6 months; using more than the credit is charged to the card.
+
+Check a price. This is free and downloads nothing:
+
+```bash
+python3 -m data_tools.databento_history cost --instrument MNQ --start 2024-12-01 --end 2026-12-01
+```
+
+`download` needs `--approve-cost` with the most you agree to spend, and never goes above $25 in one request. It then makes a labelled 5-minute file for `compare`. On your own Mac, put the key in the `DATABENTO_API_KEY` environment variable. Never write it in a file here.
+
 ## A paper-trading day
 1. Write the briefing: `python3 -m bot.main brief --data data/mnq.csv`.
 2. On the dashboard, record today's market story and major event times.
@@ -61,6 +72,7 @@ If the file's times have no time zone, add `--timezone America/New_York` (or the
 |---|---|
 | `bot/` | sessions, data checks, indicators, regime, setups, checklist, risk, simulated orders |
 | `backtesting/` | the replay engine and performance measures |
+| `data_tools/` | the Databento cost check and download |
 | `config/` | settings, holiday calendar, approved rule version and change history |
 | `dashboard/` | the private web page |
 | `database/` | the journal (kept on your computer) |

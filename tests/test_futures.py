@@ -24,7 +24,6 @@ from database.journal import Journal
 
 CONFIG = load_config()
 _folder = tempfile.TemporaryDirectory()
-unittest.addModuleCleanup(_folder.cleanup)
 FAKE = Path(_folder.name) / "fake.csv"
 write_fake_futures(FAKE, CONFIG, days=45)
 DATA = load_futures(FAKE, CONFIG)

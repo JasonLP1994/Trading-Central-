@@ -32,7 +32,7 @@ briefing and AI commentary: for reading only, with no path to an order
 4. **Setup B:** measure how often it trades on real prices, compare the target choices, then test 1-minute bars separately.
    Add automatic range drawing (playbook page 7).
 5. **Forward paper trading:** build towards 100 simulated trades per setup, with notes.
-6. **Contract rolls:** detect joins in continuous data.
+6. **Contract rolls:** Databento files leave out the bar where the contract changes, so that day is not traded. Other sources still need this.
 7. **Briefing:** automatic economic calendar from an authorised source.
 8. **Later:** seasonality study, daily structure, Fabio's ideas, ES/MES, combining setups.
 

@@ -79,7 +79,7 @@ SOURCE: the page text. You can filter by trade size, aggressor or both. It chang
 ## Market data
 | Source | Finding | Limitation |
 |---|---|---|
-| [Databento](https://databento.com/docs/quickstart) | Official CME history. $125 free credit for new users, lasting 6 months. History since 2010 | Going over the credit costs money: check the price of each request first. Needs an account and key |
+| [Databento](https://databento.com/docs/quickstart) | Official CME history. $125 free credit for new users, lasting 6 months. History since 2010 | **A payment card is required to sign up** ([why](https://databento.com/blog/why-payment-information-required)), and use beyond the credit is charged to it. Check the price of each request first |
 | [TradingView export](https://www.tradingview.com/support/folders/43000561757-i-want-to-export-download-chart-data/) | CSV of the bars loaded on the chart | Appears to need a paid plan; the exact plan is unconfirmed |
 | [Bookmap free plan](https://bookmap.com/packages) | Futures are delayed. Real-time costs extra for software and exchange fees | Fine for study. Compare using the time on the chart, never the clock |
 | Yahoo Finance and Stooq | Not used | We have not confirmed their terms allow automated futures downloads |
