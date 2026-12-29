@@ -373,3 +373,21 @@ Rules, 32 versions and marks: `data_tools/nine_am_minute.py`, committed in fce13
 - **A and B on the second source:** on the days both sources gave a trade, A made 20.7R with OANDA and 14.2R with histdata.com (205 days), and B 20.5R and 13.2R (422 days). Profitable on both, and a little lower. The second source has summer gaps, so the safety rule refused about a third of the days, and full totals cannot be compared.
 - Checks: every exact-entry trade matched the rules, and a separate calculation gave 27.9R. The source's clock was matched to OANDA day by day.
 - 2026 has now been used in several tests. It is no longer unseen for the 9 a.m. model.
+
+## Setup B with the video's 1-minute entries: fail, Setup B stays on 5-minute candles (29 December 2026)
+Logic from Jdub Trades' video: a 5-minute close outside the 15-minute range, then a 1-minute gap or retest entry. Rules, 32 versions and marks: `data_tools/setup_b_minute.py`, committed in 555ea28 before the single run. Prices: histdata.com 1-minute, 2 January 2024 to 13 November 2026, with OANDA's average New York spread. Index CFD, not futures; MACRO, news and BOOKMAP not tested.
+
+| Version, all to 13 November 2026 | Trades | Winners | Total R | Without best 5 | Worst drop | By year |
+|---|---|---|---|---|---|---|
+| **1-minute entries, as in the video** | 655 | 207 | **-38.7** (average -0.06, 95% range -0.16 to 0.05) | -48.7 | 58.4 | -5.6, -24.6, -8.5 |
+| Setup B now (5-minute), histdata.com prices | 630 | 247 | **34.1** | 24.1 | 20.5 | 12.4, 17.8, 3.9 |
+| Setup B now (5-minute), OANDA prices | 637 | 253 | 48.6 | 38.6 | 23.7 | 17.5, 27.3, 3.8 |
+
+- **Failed three of four marks, and none of the 32 versions qualified on 2024 and 2025**, so none was chosen. Only one made a total profit (6.3R, -8.7R without the best 5).
+- It also lost before costs (-3.9R), so costs are not the only reason. The middle stop was 25 points, against 62 on 5-minute candles.
+- On the 591 days both versions traded, 5-minute entries made 8.4R and 1-minute entries -25.7R.
+- **Setup B's 5-minute rules made a profit in every year on a second price source.** It is the same market and the same three years, so this checks the prices, not the future.
+- Checks: with 5-minute steps the new code gave the same entry, side and stop as all 655 original Setup B trades (it also trades 5 days the old code skips); every 1-minute trade matched the rules; a separate calculation gave -38.7R.
+- The gap must come within 5 minutes of the break, or complete with it. That limit and the 2-hour limit on entries are our reading, and the reversal entry is still untested.
+
+**Decision:** Setup B is unchanged.
