@@ -11,6 +11,7 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 | **Setup B** | E | Opening range gap or retest | Passed on used prices; not in the bot |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
 | dropped | (tried as new Setup C) | London breakout | Failed |
+| dropped | (tried as new Setup C) | Fake move and gap reversal (PO3 + IFVG) | Failed on 5-minute prices; the 1-minute method is untested |
 | dropped | A | Little RZY | Failed |
 | dropped | B | Sweep and reversal | Too few trades; still on in the demo bot until its next update |
 | dropped | D | Overnight hold | Failed |
@@ -306,3 +307,19 @@ Jason asked for the setups to be improved and tested again. The 46 versions and 
 - The best of many versions usually looks better than it really is.
 
 **Next, stage 2:** `data_tools/older_test.py` runs A original, A improved and B original once on 2018 to 2023. Rules and marks are committed before those prices are downloaded.
+
+## Fake move and gap reversal (PO3 + IFVG), tried as the new Setup C: failed on 5-minute prices (29 December 2026)
+Logic from a TikTok video, from Jason's recording. Rules, 16 versions and marks: `data_tools/fake_move_test.py`, committed in c13457a before the single run. OANDA CFD, not futures; MACRO, news and BOOKMAP not tested. The video uses 1-minute candles inside each hour. We have 5-minute prices, so the main version used 5-minute candles inside each 4-hour candle.
+
+| Version | Trades | Winners | Total R | Without best 5 | Worst drop | By year |
+|---|---|---|---|---|---|---|
+| **Main** | 2511 | 562 | -415.7 | -479.2 | 440.3 | -175.8, -192.2, -47.7 |
+| Best of the other 15: New York only, stop beyond the whole move, target 2R | 889 | 349 | 12.8 | 2.8 | 38.6 | 30.0, -2.5, -14.7 |
+
+- **The main version failed three of four marks**, and none of the 16 made a profit in every year. The other 14 all lost.
+- Costs did most of the damage: the typical stop was only 14 points away and the average spread is about 2 points. Before costs the main version was close to zero (24.5R over 2511 trades).
+- The main version won 22% of its trades. The video claims 88%.
+- **Drawing check afterwards:** every trade matched the written rules, but the first hour is often trending, not quiet as in the video. The 914 trades after a quiet first hour (it ended within a third of its range from where it opened) made -117.7R, so this does not explain the failure. This is a split of the same run, not a new test.
+- The exact method on 1-minute prices is untested. Its stops would be even smaller, so costs would matter more.
+
+**Decision:** not added to the bot. Setup C is still open.
