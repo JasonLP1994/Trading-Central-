@@ -178,3 +178,16 @@ Rules and mark are in `data_tools/setup_a_hourly.py`, saved in commit a1bc519 be
 - 27 trades cannot prove the idea is bad, but nothing here supports trading it.
 
 **Decision:** stop working on Setup A with these coded rules. No change to the bot.
+
+## Setup C (opening range breakout) on real prices: passed its marks, but the edge is not distinguishable from luck (29 December 2026)
+Rules and marks are in `data_tools/setup_c_test.py`, saved in commit c63a1bf before the result was seen. Run once, same OANDA CFD prices and costs. MACRO, news and BOOKMAP were not tested.
+
+| Trades | Winners | Average R | 95% range | Total R | Without best 5 | Longest losing run |
+|---|---|---|---|---|---|---|
+| 364 | 167 | 0.035 | -0.08 to 0.15 | 12.8 | 2.8 | 6 |
+
+- By year: 5.3R, -7.5R, 15.0R. Longs made 18.7R and shorts lost 5.9R, in a period when the Nasdaq rose strongly.
+- 5 days were skipped for gaps and 381 had no breakout with the trend. All 364 trades matched a replay of the raw prices.
+- It is the fourth idea tried on these prices, so a narrow pass is weaker evidence than it looks.
+
+**Decision:** not added to the bot. Jason decides whether it earns a demo trial. The rules must not be tuned on these prices.
