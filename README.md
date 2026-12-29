@@ -59,6 +59,21 @@ python3 -m data_tools.databento_history cost --instrument MNQ --start 2024-12-01
 
 `download` needs `--approve-cost` with the most you agree to spend, and never goes above $25 in one request. It then makes a labelled 5-minute file for `compare`. On your own Mac, put the key in the `DATABENTO_API_KEY` environment variable. Never write it in a file here.
 
+## Rough test with OANDA practice prices
+OANDA's Nasdaq product is a CFD, **not the NQ/MNQ future**, so this is only a rough check of the price patterns. It can never be used for paper trades.
+
+1. On your Mac, download prices with a **demo-account** key. Type the key only into the Terminal, never into a chat or a file:
+
+```bash
+bash data_tools/get_oanda_prices.sh
+```
+
+2. Put the zip in `data/`, then test it:
+
+```bash
+python3 -m data_tools.oanda_backtest --data data/YOUR-FILE.zip
+```
+
 ## A paper-trading day
 1. Write the briefing: `python3 -m bot.main brief --data data/mnq.csv`.
 2. On the dashboard, record today's market story and major event times.
@@ -72,7 +87,7 @@ python3 -m data_tools.databento_history cost --instrument MNQ --start 2024-12-01
 |---|---|
 | `bot/` | sessions, data checks, indicators, regime, setups, checklist, risk, simulated orders |
 | `backtesting/` | the replay engine and performance measures |
-| `data_tools/` | the Databento cost check and download |
+| `data_tools/` | the Databento cost check and download, and the OANDA practice prices |
 | `config/` | settings, holiday calendar, approved rule version and change history |
 | `dashboard/` | the private web page |
 | `database/` | the journal (kept on your computer) |

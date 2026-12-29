@@ -51,6 +51,18 @@ def label_data(args):
     print("Labelled. Check that every detail matches the chart you exported.")
 
 
+def write_trades(path, baseline):
+    """Every opportunity, traded or not, for checking by hand."""
+    columns = ["signal_id", "signal_time", "contract", "session", "setup", "side", "regime", "checklist", "status",
+               "entry_time", "entry", "stop", "target", "target_name", "ratio", "contracts", "exit_time", "exit",
+               "exit_reason", "pnl", "r", "checks"]
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        out = csv.DictWriter(f, columns, extrasaction="ignore")
+        out.writeheader()
+        for records in baseline.values():
+            out.writerows({**r, "checks": "; ".join(f"{n}={s} ({d})" for n, s, d in r["checks"])} for r in records)
+
+
 def compare_setups(args):
     config = load_config()
     data = load_futures(args.data, config, args.timezone)
@@ -61,14 +73,7 @@ def compare_setups(args):
     summary = {"created": stem.name[:15], "fake": data.label.fake, "source": data.label.source,
                "contract": data.label.contract, "rules": config["version"], "rows": rows}
     (ROOT / "reports" / "latest-comparison.json").write_text(json.dumps(summary), encoding="utf-8")
-    columns = ["signal_id", "signal_time", "contract", "session", "setup", "side", "regime", "checklist", "status",
-               "entry_time", "entry", "stop", "target", "target_name", "ratio", "contracts", "exit_time", "exit",
-               "exit_reason", "pnl", "r", "checks"]
-    with open(stem.with_suffix(".csv"), "w", newline="", encoding="utf-8") as f:
-        out = csv.DictWriter(f, columns, extrasaction="ignore")
-        out.writeheader()
-        for records in baseline.values():
-            out.writerows({**r, "checks": "; ".join(f"{n}={s} ({d})" for n, s, d in r["checks"])} for r in records)
+    write_trades(stem.with_suffix(".csv"), baseline)
     print(text + f"\nSaved to {stem}.md, with every opportunity in the .csv next to it")
 
 
