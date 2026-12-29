@@ -42,7 +42,7 @@ The playbook (page 6) also leaves its detection thresholds as a research task. S
 7. **Target:** the next opposite session level. This is fixed before the ratio is worked out. If it offers less than 2:1, there is no trade.
 
 The bar counts, candle size and "newest gap" choice are ASSUMPTIONS. Bollinger middle, VWAP and nearest-reference targets are each tested as separate experiments.
-It is refused against a clear IMBALANCE. A structure shift (a close beyond the last swing) is recorded and tested as an extra filter, **not required yet: Jason to decide.**
+It is refused against a clear IMBALANCE. A structure shift (a close beyond the last swing) is **tested both ways** (Jason's decision, December 2026): `compare` runs `baseline` without it and `add structure shift` with it. Paper trading uses the baseline until real-price results are reviewed.
 
 ## Seven-point checklist
 MACRO, SESSION, DIRECTION, REALITY, SETUP, BOOKMAP, RISK. Any FAIL rejects the trade; any WAIT holds it; all seven must PASS for a paper trade.

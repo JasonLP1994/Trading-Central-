@@ -10,4 +10,5 @@ The rules are in `STRATEGY.md`; the code is `amd_reversal` in `bot/setups.py`.
 - When explaining one case, list the level, the furthest point, and which of displacement, IFVG and structure shift were present.
 - Judge each filter with `compare` on real data. Look at tuning and unseen results together, and count how many experiments were tried.
 - The entry is the retest, never the first spike. Keep 5-minute bars; test 1-minute separately later.
-- Still open: whether to require a structure shift, and which target rule works best.
+- Structure shift: Jason chose to test both ways. Always report `baseline` and `add structure shift` together.
+- Still open: which target rule works best.

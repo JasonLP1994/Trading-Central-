@@ -112,3 +112,13 @@ No sign of the engine peeking ahead. An automated test also checks that decision
 On random prices (6 datasets of 120 days), Setup B reached its retest about 219 times per dataset, but only about 2 passed every rule. The 2:1 minimum was the main reason: a stop beyond the sweep is far away compared with the target.
 
 This is fake data, so real markets may differ. Do not loosen a rule because of it. Measure it on real prices first, because 100 trades could take years at this rate.
+
+## Structure shift, tested both ways (rules v2, random prices)
+48 random datasets of 120 trading days (about six months each), 29 December 2026:
+
+| Version | Retests confirmed per dataset | Trades per dataset | Average R (1 standard error) |
+|---|---|---|---|
+| Without it (`baseline`) | 229 | 1.6 | -0.26 (0.16) |
+| With it (`add structure shift`) | 64 | 0.3 | -0.66 (0.28) |
+
+Random prices cannot show which version is better. They do show that requiring the shift cuts trades by about four fifths. **The real comparison needs real prices.**
