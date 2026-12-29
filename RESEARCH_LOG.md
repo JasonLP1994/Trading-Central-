@@ -9,6 +9,7 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 |---|---|---|---|
 | **Setup A** | C | Opening range breakout with the 1-hour trend | Passed narrowly; in the demo bot |
 | **Setup B** | E | Opening range gap or retest | Passed on used prices; not in the bot |
+| **Setup C** | (9 a.m. model) | 9 a.m. model, entries by 10:00 New York time | Passed its planned check, with weak spots; not in the bot |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
 | dropped | (tried as new Setup C) | London breakout | Failed |
 | dropped | (tried as new Setup C) | Fake move and gap reversal (PO3 + IFVG) | First version failed; an improved one is a lead, not a pass |
@@ -338,3 +339,20 @@ Jason asked for the video's idea to be improved until it works. The 96 versions,
 - The lead trades day and night, about 13 times a week, so the bot's 3 trades a day, its New York hours and one trade at a time would all matter.
 
 **Decision:** a lead for Setup C, not added to the bot. It needs prices it was not picked from.
+
+## The 9 a.m. model: passed its planned check, now Setup C (29 December 2026)
+Logic from MassimoTSR's TikTok video, from Jason's recording. Rules, 16 versions and marks: `data_tools/nine_am_test.py`, committed in 65deec9 before the single run. 5-minute candles, not the video's 1-minute ones. OANDA CFD, not futures; MACRO, news and BOOKMAP not tested. The version was chosen on 2024 and 2025 only, then checked on 2026.
+
+| Version | Trades | Winners | Average R | Total R | Without best 5 | Worst drop | By year |
+|---|---|---|---|---|---|---|---|
+| Main: entries by 11:00 New York | 518 | 165 | -0.04 | -20.8 | -49.2 | 52.2 | 0.8, -8.6, -13.1 |
+| **Chosen: entries by 10:00** | 389 | 135 | 0.09 (95% range -0.07 to 0.25) | 34.0 | 5.6 | 27.8 | 20.8, 5.5, **7.6** |
+
+- **The main version failed three of four marks. The chosen version passed the 2026 check**, and meets all four usual marks over the three years.
+- **Weak spots:** it was the only one of the 16 with a profit in 2026, so its neighbours do not support it. Without its best 5 trades only 5.6R is left. Costs 50% higher give 17.0R (-9.9R without the best 5), and double costs 0.7R.
+- Sells made 65.2R and buys lost 31.2R. Keeping only the sells now would be choosing after seeing the answer.
+- **It differs from A and B:** it traded on 335 of B's days and 158 of A's, but the results hardly move together (correlation about 0.1). Added together, A and B made 73.1R with a worst drop of 31.1R, and all three made 107.1R with 33.4R. That ignores the bot's limits of one trade at a time and 3 a day.
+- Checks: every trade matched the rules, and a separate calculation gave 34.0R.
+- About half the entries come before New York opens, when the bot does not trade today.
+
+**Decision:** Setup C, for the demo account only. Not in the bot yet.
