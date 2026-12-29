@@ -91,15 +91,17 @@ Then watch the New York session on the bot's own screen. **Double-click `Start T
 caffeinate -i python3 -m demo.trader screen
 ```
 
-Paste the key in Terminal, then your browser opens a page with a status light, both markets, open trades, the next look of each setup and past results. Its questions become buttons there. Leave the Terminal window open: the bot runs in it. The page works only on that Mac, needs the private link, and never receives the OANDA key. To do everything in Terminal instead:
+Paste the key in Terminal, then your browser opens a page with a status light, both markets, open trades, the next look of each setup and past results. It asks nothing at the start. Leave the Terminal window open: the bot runs in it. The page works only on that Mac, needs the private link, and never receives the OANDA key. To do everything in Terminal instead:
 
 ```bash
 python3 -m demo.trader run
 ```
 
-Each day it asks for your market story and news times, then how to trade:
-- **`auto`**: the bot places that day's trades by itself when a setup passes every check.
-- **anything else**: it shows each plan and places the trade only if you type `yes` within 4 minutes.
+Choose how it trades with the switch on the screen. The bot remembers it for the next days:
+- **Ask me first** (until you change it): it shows each plan and places the trade only if you say yes within 4 minutes.
+- **Automatic**: the bot places trades by itself when a setup passes every check.
+
+**Pause new trades today** stops new trades for that day. Open trades are still looked after. The bot no longer knows about news, so use this button on days you want to stay out.
 
 It waits for three setups. A and B trade the Nasdaq, C the S&P 500:
 
@@ -113,7 +115,7 @@ The opening range breakout and the gap or retest, called A and B before, were ta
 
 Before every order it checks everything again at the current price. OANDA holds the stop, and B's target. **The bot makes the other exits itself, and only while it is running**, so keep the Mac on and the window open while a trade is open. If it is restarted, it finds its open trade and carries on.
 
-**Setup C is different.** Its trade stays open overnight and at weekends, next to any trade of A or B. OANDA holds its stop, also while the Mac is off, but a price jump can lose more than planned. Start the bot before 14:30 UK time on every trading day (13:30 in the weeks when the US and UK clocks differ) and answer its questions, so that C can buy and sell at the New York open. If a day is missed, C sells the next time the bot runs. When you stop the bot, C's trade stays open on purpose.
+**Setup C is different.** Its trade stays open overnight and at weekends, next to any trade of A or B. OANDA holds its stop, also while the Mac is off, but a price jump can lose more than planned. Start the bot before 14:30 UK time on every trading day (13:30 in the weeks when the US and UK clocks differ), so that C can buy and sell at the New York open. If a day is missed, C sells the next time the bot runs. When you stop the bot, C's trade stays open on purpose.
 
 See what each setup has made so far (no key needed):
 

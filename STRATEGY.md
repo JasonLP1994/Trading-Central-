@@ -44,7 +44,7 @@ The playbook (page 6) also leaves its detection thresholds as a research task. S
 - The 2:1 minimum belongs to the playbook setups. A and C have no target and B's target is usually less than its risk. Jason accepted this on 29 December 2026.
 - No trade if price moved more than a quarter of the stop distance before the order, or if a setup is seen more than 90 seconds after its candle closed.
 - If A's check cannot be made for 5 minutes, the trade is closed.
-- MACRO still applies to every setup. BOOKMAP is NOT TESTED.
+- MACRO and BOOKMAP are NOT TESTED for these setups. Jason removed the daily market story and news times on 29 December 2026. The past tests traded through news too. He can pause new trades for a day on the bot's screen.
 - Until the evening of 29 December 2026, A was called C and B was called D. The setups then called A and B (opening range breakout, gap or retest) were dropped.
 
 ## Playbook: AMD reality pingback (old Setup B, not in the demo bot)

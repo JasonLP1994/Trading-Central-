@@ -175,7 +175,7 @@ class World:
 
 
 class DemoTests(unittest.TestCase):
-    def start(self, case=B, approve="yes", news="none", story="Calm day", bookmap=("none",), mode="ask"):
+    def start(self, case=B, approve="yes", mode="ask"):
         self.setup, self.side, signal = case
         w = self.w = World(list(prices(SEED)), signal + timedelta(seconds=5))
         server = HTTPServer(("127.0.0.1", 0), Pretend)
@@ -189,22 +189,17 @@ class DemoTests(unittest.TestCase):
         client = oanda_client.Client("pretend-key")
         client.account, = client.accounts()          # the MetaTrader account is left out
 
-        replies = iter(bookmap)
-
         def ask(question, seconds):
-            if "Type auto" in question:
-                return mode
-            if "Bookmap" in question:
-                return next(replies)
-            return story if "story" in question else news if "news" in question else approve() if callable(approve) else approve
+            self.assertIn("Type yes", question)                   # the bot asks nothing else
+            return approve() if callable(approve) else approve
         self.journal = Path(tempfile.mkdtemp(dir=_folder.name)) / "j.jsonl"
         bot = trader.Trader(client, CONFIG, ask, w.said.append, lambda: w.now,
                             lambda s: setattr(w, "now", w.now + timedelta(seconds=s)), self.journal)
         bot.connect()
+        bot.mode = mode
         return bot
 
     def go(self, bot):
-        bot.step()       # macro
         bot.step()       # look at the bar that just closed
 
     def events(self):
@@ -238,8 +233,7 @@ class DemoTests(unittest.TestCase):
                 self.assertGreater((target - entry) * sign, 0)
             self.assertIn(setups.NAMES[self.setup], " ".join(self.w.said))
             self.assertIn("not proof", " ".join(self.w.said))
-            self.assertEqual(self.events(), ["macro", "mode", "bookmap contract", "setup", "bookmap",
-                                             "approved by Jason", "order", "opened"])
+            self.assertEqual(self.events(), ["setup", "approved by Jason", "order", "opened"])
             self.w.now += timedelta(minutes=10)
             bot.step()
             self.assertEqual(len(self.w.orders), 1)           # watching, not looking for another
@@ -364,7 +358,6 @@ class DemoTests(unittest.TestCase):
 
     def test_a_setup_seen_late_is_skipped(self):
         bot = self.start(B, mode="auto")
-        bot.step()
         self.w.now += timedelta(seconds=100)
         bot.step()
         self.assertEqual(self.w.orders, [])
@@ -431,62 +424,63 @@ class DemoTests(unittest.TestCase):
         self.assertNotIn("oanda_client", code)
         self.assertIn("demo/setups.py", RULE_FILES)
 
-    def test_bookmap_is_a_note_and_never_a_check(self):
-        def note(): return next(e for e in map(json.loads, self.journal.read_text().splitlines()) if e["event"] == "bookmap")
-        for case, bookmap, reading in (
-                (B, ("mnqu2026", "sellers", "flat"), "supports"), (B, ("NQU2026", "buyers", "flat"), "against"),
-                (CASES[3], ("MNQU2026", " Buyers ", "down"), "supports"), (B, ("MNQU2026", "none", "flat"), "neutral"),
-                (B, ("ESU2026", "MNQH2026", "MNQU2026", "what", "sellers", "sideways", "up"), "supports"),
-                (B, ("MNQU2026", "skip"), "skipped"), (B, ("none",), "not available")):
-            self.go(self.start(case, bookmap=bookmap))
-            self.assertEqual(note()["reading"], reading)
-            self.assertEqual(len(self.w.orders), 1)                # his yes decides, whatever the note says
-            checks = next(json.loads(x) for x in self.journal.read_text().splitlines() if '"setup"' in x)["checks"]
-            self.assertEqual(next(s for n, s, _ in checks if n == "BOOKMAP"), "NOT TESTED")
-        self.go(self.start(approve="no", bookmap=("MNQU2026", "sellers", "flat")))
-        self.assertEqual(self.w.orders, [])                        # a good reading places nothing by itself
-
-    def test_time_limit_covers_all_questions(self):
-        bot = self.start(bookmap=("MNQU2026",))
-        bot.step()
-        asked = []
-
-        def slow(question, seconds):
-            asked.append(seconds)
-            self.w.now += timedelta(seconds=150)
-            return "sellers" if "bubbles" in question else "flat"
-        bot.ask = slow
-        bot.step()
-        self.assertEqual((len(asked), self.w.orders, self.events()[-1]), (2, [], "not approved"))
-        self.assertLess(asked[1], 100)
-
     def test_automatic_places_the_same_order_without_asking(self):
         for case in CASES:
             self.go(self.start(case))
             asked, = self.w.orders
-            bot = self.start(case, mode=" Auto ", approve=lambda: self.fail("asked"), bookmap=())
+            bot = self.start(case, mode="auto", approve=lambda: self.fail("asked"))
             self.go(bot)
             self.assertEqual(self.w.orders, [asked])
-            self.assertEqual(self.events(), ["macro", "mode", "setup", "automatic", "order", "opened"])
+            self.assertEqual(self.events(), ["setup", "automatic", "order", "opened"])
             self.w.now += timedelta(minutes=10)
             bot.step()
             self.assertEqual(len(self.w.orders), 1)
 
-    def test_only_the_exact_word_turns_automatic_on_and_only_for_that_day(self):
-        for mode in (None, "", "yes", "ask", "automatic", "autopilot", "cd ~ && auto"):
-            self.go(self.start(mode=mode, approve="no"))
-            self.assertEqual((self.w.orders, self.events()[-1]), ([], "not approved"))
-        bot = self.start(mode="auto", approve="no")
+    def test_it_asks_before_each_trade_until_jason_switches_and_then_remembers(self):
+        fresh = trader.Trader(None, CONFIG, None, lambda text: None, journal=Path(tempfile.mkdtemp(dir=_folder.name)) / "j")
+        fresh.remember()
+        self.assertEqual(fresh.mode, "ask")
+        fresh.journal.write_text(json.dumps({"event": "mode", "mode": "automatic"}) + "\n")       # from the old daily question
+        fresh.remember()
+        self.assertEqual(fresh.mode, "ask")
+        for choices, wanted in ((["auto"], "auto"), (["auto", "pause", "resume"], "auto"), (["auto", "ask"], "ask")):
+            bot = self.start()
+            for choice in choices:
+                bot.choose(choice)
+            again = self.restarted()
+            again.remember()
+            self.assertEqual((bot.mode, again.mode, again.paused), (wanted, wanted, None))
+        for wrong in ("", "AUTO", "yes", None):
+            self.assertRaises(SafetyError, bot.choose, wrong)
+        self.assertEqual(bot.mode, "ask")
+
+    def test_pause_stops_new_trades_for_the_day_but_not_the_exits(self):
+        bot = self.start(mode="auto")
+        bot.choose("pause")
+        self.go(bot)
+        self.assertEqual(self.w.orders, [])
+        bot.choose("resume")
+        self.go(bot)
+        self.assertEqual(len(self.w.orders), 1)
+        bot.choose("pause")
+        self.w.now = B[2] + timedelta(minutes=60)
         bot.step()
-        bot.auto_day -= timedelta(days=1)                  # yesterday's choice does not count today
-        bot.step()
-        self.assertEqual((self.w.orders, self.events()[-1]), ([], "not approved"))
+        self.assertEqual(self.w.trades[0]["state"], "CLOSED")
+        bot = self.start(approve=lambda: bot.choose("pause") or "yes")                            # paused while it was asking
+        self.go(bot)
+        self.assertEqual((self.w.orders, self.events()[-1]), ([], "not placed"))
+        bot = self.start(mode="auto")
+        bot.paused = trade_date(B[2]) - timedelta(days=1)                                         # yesterday's pause is over
+        self.go(bot)
+        self.assertEqual(len(self.w.orders), 1)
+
+    def test_checks_that_nobody_made_are_shown_as_not_tested(self):
+        self.go(self.start(mode="auto"))
+        checks = next(e for e in self.journal_events() if e["event"] == "setup")["checks"]
+        self.assertEqual({n: s for n, s, _ in checks},
+                         {"MACRO": "NOT TESTED", "SETUP": "PASS", "BOOKMAP": "NOT TESTED", "RISK": "PASS"})
 
     def test_automatic_keeps_every_safety_check(self):
-        self.go(self.start(mode="auto", story=""))
-        self.assertEqual(self.w.orders, [])
-        self.go(self.start(mode="auto", news="17:05"))
-        self.assertEqual(self.w.orders, [])
         bot = self.start(mode="auto")
         self.lost_today()
         self.go(bot)
@@ -499,14 +493,6 @@ class DemoTests(unittest.TestCase):
         self.w.lose_stop = True
         self.assertRaisesRegex(SafetyError, "without its stop", self.go, bot)
         self.assertEqual(self.w.trades[0]["state"], "CLOSED")
-
-    def test_macro_check_blocks(self):
-        self.go(self.start(story=""))
-        self.assertEqual(self.w.orders, [])
-        self.go(self.start(news="17:05"))          # UK summer time: five minutes after this signal
-        self.assertEqual(self.w.orders, [])
-        self.go(self.start(news="13:30, 19:00"))
-        self.assertEqual(len(self.w.orders), 1)
 
     def test_everything_is_checked_again_after_yes(self):
         def later(change):
@@ -674,7 +660,7 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(len(self.w.orders), 1)
 
     def test_setup_c_keeps_every_safety_check(self):
-        for options in ({"story": ""}, {"news": "14:35"}, {"mode": "ask", "approve": "no"}):
+        for options in ({"mode": "ask", "approve": "no"}, {"mode": "ask", "approve": None}):
             self.go(self.start_c(**options))
             self.assertEqual(self.w.orders, [], options)
         for change in (self.lost_today, lambda: self.w.spx.pop(-20), lambda: setattr(self.w, "price_age", 60),

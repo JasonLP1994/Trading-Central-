@@ -41,7 +41,7 @@ The same limits apply, with the demo account's own balance and currency. Setup C
 Because of the 20-unit maximum, a setup with a near stop can risk less than 0.5%.
 
 ## The safety locks
-1. `mode` accepts only `paper`. The only broker code is `demo/`, which knows OANDA's practice address and no other, and needs Jason's typed `yes` for each trade, or his typed `auto` for that one day (the buttons on the bot's private screen send the same words). The risk limits, news block and market story apply either way.
+1. `mode` accepts only `paper`. The only broker code is `demo/`, which knows OANDA's practice address and no other, and needs Jason's yes for each trade, until he switches it to automatic himself; that choice is remembered. The risk limits apply either way. The demo bot has no news block since 29 December 2026, so spreads and slippage around news can cost more than planned.
 2. A changed rule, limit or fill stops the system until it is approved and logged in `config/CHANGELOG.md`.
 3. Market story and Bookmap records are written once and time-stamped, and a trade can only start after them.
 4. Finished paper trades are never rewritten.

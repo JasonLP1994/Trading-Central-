@@ -93,13 +93,33 @@ class ScreenTests(unittest.TestCase):
         self.assertIsNone(self.page.ask("Type yes to place this demo trade: ", 0.05))              # silence is no answer
 
     def test_stop_button_works_while_waiting_and_while_asking(self):
-        for work in (lambda: self.page.sleep(60), lambda: self.page.ask("Today's market story", None)):
+        for work in (lambda: self.page.sleep(60), lambda: self.page.ask("Type yes to close it now: ", None)):
             thread, out = self.background(work)
             time.sleep(0.05)
             call(self.link, "/api/stop", {})
             thread.join(5)
             self.assertEqual(out, ["interrupted"])
         self.page.sleep(0)                                                                        # it works again afterwards
+
+    def test_switches_reach_the_bot_while_it_waits_and_while_it_asks(self):
+        with self.assertRaises(urllib.error.HTTPError):
+            call(self.link, "/api/choose", {"choice": "auto"})                                    # no bot yet
+        got = []
+        self.page.choose = got.append
+        for wrong in ("yes", None, ["auto"]):
+            with self.assertRaises(urllib.error.HTTPError):
+                call(self.link, "/api/choose", {"choice": wrong})
+        thread, _ = self.background(lambda: self.page.sleep(60))
+        call(self.link, "/api/choose", {"choice": "auto"})
+        thread.join(5)
+        self.assertEqual((thread.is_alive(), got, call(self.link)["mode"]), (False, ["auto"], "auto"))
+        thread, out = self.background(lambda: self.page.ask("Type yes to place this demo trade: ", 60))
+        q = self.question()
+        call(self.link, "/api/choose", {"choice": "pause"})
+        until(lambda: call(self.link).get("paused"))
+        self.assertEqual((got, call(self.link)["question"]["id"], out), (["auto", "pause"], q["id"], []))   # still asking
+        call(self.link, "/api/answer", {"id": q["id"], "answer": "no"})
+        thread.join(5)
 
     def test_status_words(self):
         self.assertEqual(call(self.link)["status"], "starting")
@@ -174,7 +194,7 @@ class ScreenTests(unittest.TestCase):
         threading.Thread(target=work, daemon=True).start()
         self.link = until(lambda: links and links[0])
         seen = []
-        for kind, answer in (("story", "Calm day"), ("news", "none"), ("mode", "ask"), ("contract", "none"), ("trade", "yes")):
+        for kind, answer in (("trade", "yes"),):                          # nothing is asked before the trade
             q = until(lambda: (x := call(self.link)["question"]) and x["id"] not in seen and x)
             seen.append(q["id"])
             self.assertEqual(q["kind"], kind)

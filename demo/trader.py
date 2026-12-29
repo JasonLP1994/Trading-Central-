@@ -2,23 +2,23 @@
 
     python3 -m demo.trader check      connect and look, never trade
     python3 -m demo.trader screen     the same as run, but shown and answered on a private page in the browser
-    python3 -m demo.trader run        watch the New York session and trade in the way Jason picks that day
+    python3 -m demo.trader run        watch the New York session and trade in the way Jason chose last
     python3 -m demo.trader score      show what each setup has made so far, without connecting
 
 The fixed rules in demo/setups.py choose the setup, stop and target. The limits in config/system.json choose the size.
 OANDA holds every stop, and the target of B. This program closes A by its half-hourly check, B after an hour
 and both 5 minutes before New York closes, so it has to stay running while one of them is open. Setup C is different: it
 trades the S&P 500 next to A or B, stays open overnight and at weekends with OANDA holding its stop, and is sold at a New
-York open, so the bot has to run at the open of every trading day. Each day Jason makes the
-MACRO check and types "auto" to let the bot place that day's demo trades, or anything else to approve each one. BOOKMAP is
-always NOT TESTED here: Bookmap shows futures orders, not OANDA's CFD. What Jason sees on Bookmap is saved as a note, to
-find out later whether it helps. It never passes or blocks a trade.
+York open, so the bot has to run at the open of every trading day.
+
+It asks nothing at the start. Jason chooses on the screen whether the bot asks before each trade or places trades by
+itself, and that choice is remembered (his decision, 29 December 2026). He can pause new trades for a day. The daily market
+story and news times are gone too, so MACRO is NOT TESTED here, like BOOKMAP: the tests of these setups never used them.
 """
 import argparse
 import getpass
 import json
 import os
-import re
 import select
 import subprocess
 import sys
@@ -26,10 +26,8 @@ import time
 import webbrowser
 from datetime import datetime, timedelta, timezone
 
-from bot import order_flow
-from bot.checklist import FAIL, NOT_TESTED, PASS, Account, Evidence
+from bot.checklist import FAIL, NOT_TESTED, PASS, Account
 from bot.config import ROOT, SafetyError, load_config
-from bot.futures_data import expiry
 from bot.sessions import UK, is_trading_day, trade_date, windows
 from data_tools.oanda_backtest import NAME, add_candles
 from demo import screen, setups
@@ -61,9 +59,9 @@ class Trader:
                  sleep=time.sleep, journal=JOURNAL):
         self.client, self.config = client, config
         self.ask, self.say, self.clock, self.sleep, self.journal = ask, say, clock, sleep, journal
-        self.macro, self.done, self.active = {}, None, None
-        self.auto_day = None              # the one day on which Jason typed "auto"
-        self.bookmap_contract = None      # the live NQ or MNQ contract on Jason's Bookmap today, if any
+        self.done, self.active = None, None
+        self.mode = "ask"                 # or "auto": see remember and choose
+        self.paused = None                # the day on which Jason wants no new trades
         self.shape = {}                   # {market: (digits of a price, digits of a size)}
         self.held = None                  # Setup C's open trade, which lives next to self.active
         self.days = None, None            # (day, the S&P 500's daily candles before it)
@@ -207,9 +205,8 @@ class Trader:
         first = session[0] + timedelta(minutes=self.config["session"]["observe_minutes"])
         if now >= session[1] - setups.LATEST + LATE:
             return self.idle("No new trades today: the entry window has finished.")
-        if today not in self.macro:
-            self.ask_macro(today)
-            return 0
+        if self.paused == today:
+            return min(soon, self.idle("Paused: no new trades today."))
         if C_NAME in self.shape and self.done_c != today and session[0] <= now and self.look_c(today, session[0]):
             return 1
         if now < first:
@@ -264,7 +261,7 @@ class Trader:
     def check(self, signal, day, quote, account):
         """([(name, status, detail)], plan)"""
         plan, why = self.plan(signal, quote, account)
-        return [("MACRO", *Evidence(self.macro).macro(day, self.clock())),
+        return [("MACRO", NOT_TESTED, "no market story or news check, by Jason's choice"),
                 ("SETUP", PASS, signal.detail),
                 ("BOOKMAP", NOT_TESTED, "Bookmap shows futures orders, not OANDA's CFD"),
                 ("RISK", PASS if plan else FAIL, why)], plan
@@ -313,15 +310,12 @@ class Trader:
         self.say(f"  Way out: {self.way_out(signal, day)}.")
         self.say(f"  Planned risk {plan['risk']:,.2f} {currency}" + (
             f", reward about {plan['ratio']:.1f} times that." if plan["ratio"] is not None else "."))
-        if self.auto_day == day:
-            self.say("  Automatic today: checking the price again and placing it.")
+        if self.mode == "auto":
+            self.say("  Automatic: checking the price again and placing it.")
             self.note("automatic", signal=sid)
             return self.send(signal, day, plan)
-        self.say(f"  You have {ANSWER_SECONDS // 60} minutes in total to answer.")
-        end = self.clock() + timedelta(seconds=ANSWER_SECONDS)
-        if signal.setup != "C":                                    # the Bookmap questions are about the Nasdaq
-            self.ask_bookmap("long" if signal.sign == 1 else "short", sid, end)
-        answer = self.ask_before("Type yes to place this demo trade: ", end)
+        self.say(f"  You have {ANSWER_SECONDS // 60} minutes to answer.")
+        answer = self.ask("Type yes to place this demo trade: ", ANSWER_SECONDS)
         if (answer or "").strip().lower() != "yes":
             self.note("not approved", signal=sid, answer=answer)
             self.say("No trade.")
@@ -340,9 +334,8 @@ class Trader:
         now, sign, stop, name = self.clock(), signal.sign, signal.stop, setups.MARKETS[signal.setup]
         if now - signal.at > timedelta(seconds=ANSWER_SECONDS) + (setups.C_WINDOW if signal.setup == "C" else LATE):
             return "the setup is too old"
-        status, why = Evidence(self.macro).macro(day, now)
-        if status != PASS:
-            return why
+        if self.paused == day:
+            return "you paused new trades today"
         for c in self.client.candles(name, signal.at):
             worst, best = float(c["mid"]["l" if sign == 1 else "h"]), float(c["mid"]["h" if sign == 1 else "l"])
             if (worst - stop) * sign <= 0 or seen["target"] is not None and (best - seen["target"]) * sign >= 0:
@@ -554,82 +547,28 @@ class Trader:
                 if self.client.trade(e["trade"])["state"] == "CLOSED":
                     self.report_closed({"id": e["trade"], "signal": e["signal"], "setup": e["setup"], "risk": e["risk"]})
 
-    # --- Jason's part ---------------------------------------------------------------------------
+    # --- Jason's choices ------------------------------------------------------------------------
 
-    def ask_before(self, question, end):
-        """One answer, or None once the time is up."""
-        left = (end - self.clock()).total_seconds()
-        return self.ask(question, left) if left > 0 else None
+    def remember(self):
+        """Go on with the way of trading Jason chose last. Until he has chosen, he approves each trade."""
+        chosen = [e["mode"] for e in self.history() if e["event"] == "mode" and e["mode"] in ("auto", "ask")]
+        self.mode = chosen[-1] if chosen else "ask"
+        self.say("AUTOMATIC: the bot places demo trades by itself, as you chose. Pretend money only." if self.mode == "auto"
+                 else "The bot asks you before each trade. You can switch it to automatic on its screen.")
 
-    def ask_bookmap(self, side, sid, end):
-        """Save what Jason sees on Bookmap. It is a note: it cannot pass, block or place anything."""
-        if not self.bookmap_contract:
-            self.note("bookmap", signal=sid, side=side, reading="not available")
-            return
-        seen = []
-        for question, words in ((f"Bookmap {self.bookmap_contract}: who made the big bubbles? buyers, sellers, none or skip: ",
-                                 order_flow.AGGRESSORS),
-                                ("Bookmap: what did price do next? up, down, flat or skip: ", order_flow.RESPONSES)):
-            word = None
-            while word not in words:
-                answer = self.ask_before(question, end)
-                word = (answer or "").strip().lower()
-                if answer is None or word == "skip":
-                    self.note("bookmap", signal=sid, side=side, reading="no answer" if answer is None else "skipped")
-                    return
-            seen.append(word)
-        direction, meaning = order_flow.interpret(*seen)
-        wanted = 1 if side == "long" else -1
-        reading = "neutral" if not direction else "supports" if direction == wanted else "against"
-        self.note("bookmap", signal=sid, side=side, contract=self.bookmap_contract, aggressor=seen[0],
-                  response=seen[1], meaning=meaning, reading=reading)
-        self.say({"supports": f"  Bookmap note: {meaning}. This supports the trade.",
-                  "against": f"  Bookmap note: {meaning}. This is AGAINST the trade. Your playbook would not take it.",
-                  "neutral": f"  Bookmap note: {meaning}. This does not confirm the trade."}[reading])
-
-    def ask_contract(self, day):
-        while True:
-            text = (self.ask("Live Bookmap contract you are watching, e.g. MNQH2027 (or none; delayed data counts as none): ",
-                             None) or "none").strip().upper()
-            if text == "NONE":
-                self.bookmap_contract = None
-                break
-            if re.fullmatch(r"M?NQ[HMUZ]20\d\d", text) and expiry(text) >= day:
-                self.bookmap_contract = text
-                break
-            self.say("Please type a current NQ or MNQ contract like MNQH2027, or the word none.")
-        self.note("bookmap contract", day=day, contract=self.bookmap_contract)
-
-    def ask_mode(self, day):
-        """Only the exact word turns automatic trading on, and only for this day."""
-        answer = self.ask("Type auto to let the bot place today's demo trades by itself, or ask to approve each one: ", None)
-        self.auto_day = day if (answer or "").strip().lower() == "auto" else None
-        self.note("mode", day=day, mode="automatic" if self.auto_day else "approve each")
-        self.say("AUTOMATIC today, pretend money only. Press Control and C together to stop." if self.auto_day
-                 else "You will approve each trade today.")
-
-    def ask_macro(self, day):
-        self.say(f"\nMACRO check for {day:%A %d %B}. Only you can make this one.")
-        story = (self.ask("Today's market story in your own words (leave empty if you don't understand it): ", None) or "").strip()
-        events = []
-        while story:
-            text = self.ask("Major US news times today, UK time, e.g. 13:30, 19:00 (or none): ", None) or ""
-            try:
-                events = [] if text.strip().lower() == "none" else [
-                    datetime.combine(windows(day)["new_york"][0].astimezone(UK).date(),
-                                     datetime.strptime(x.strip(), "%H:%M").time(), UK).astimezone(timezone.utc)
-                    for x in text.split(",")]
-                break
-            except ValueError:
-                self.say("Please type times like 13:30, separated by commas, or the word none.")
-        self.macro[day] = {"understood": bool(story), "note": story, "events": events, "blackout_minutes": 15,
-                           "recorded_at": self.clock()}
-        self.note("macro", day=day, **self.macro[day])
-        if story:
-            self.ask_mode(day)
-            if self.auto_day != day:
-                self.ask_contract(day)
-        self.say("Recorded." if story else "No story, so no trades today. That is a good reason not to trade.")
+    def choose(self, choice):
+        """Jason's switches on the screen: auto and ask are remembered, pause is only for today."""
+        today = trade_date(self.clock())
+        if choice in ("auto", "ask"):
+            self.mode = choice
+        elif choice in ("pause", "resume"):
+            self.paused = today if choice == "pause" else None
+        else:
+            raise SafetyError("unknown choice")
+        self.note("mode", day=today, mode=choice)
+        self.say({"auto": "You switched to AUTOMATIC: the bot places demo trades by itself until you change it.",
+                  "ask": "You switched to approving each trade.", "resume": "New trades are allowed again.",
+                  "pause": "You paused new trades for today. Open trades are still looked after."}[choice])
 
     def run(self, after=None):
         """after(trader, trouble) is called after every step, for the screen."""
@@ -700,7 +639,7 @@ def main(argv=None):
         print("\n".join(score(read_journal(JOURNAL))))
         return
     if not sys.stdin.isatty():
-        parser.exit(2, "STOPPED: run this yourself in Terminal. A person has to answer its questions each day.\n")
+        parser.exit(2, "STOPPED: run this yourself in Terminal. A person has to type the practice key.\n")
     trader = page = None
     try:
         config = load_config()
@@ -726,6 +665,9 @@ def main(argv=None):
         trader = Trader(client, config, page.ask if page else ask_person, page.say if page else print,
                         sleep=page.sleep if page else time.sleep)
         trader.connect()
+        trader.remember()
+        if page:
+            page.choose = trader.choose
         if args.command == "check":
             print("Everything needed is available. No trade was placed.")
             return

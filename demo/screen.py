@@ -1,7 +1,8 @@
 """The demo bot's screen: a private web page on this computer that shows the bot and takes Jason's answers.
 
 It only listens on 127.0.0.1, so no other device can open it, and every request needs the key in the link. The page can
-answer the question the bot is asking right now, or stop the bot. It cannot place, change or size a trade by itself, and
+answer the question the bot is asking right now, switch between automatic and asking first, pause new trades for today, or
+stop the bot. It cannot place, change or size a trade by itself, and
 the OANDA key never reaches it. If the page fails or is closed, the bot keeps working.
 """
 import json
@@ -22,9 +23,8 @@ from demo.oanda_client import Unreachable
 
 PAGE = Path(__file__).with_name("screen.html")
 QUOTES, CANDLES = 15, 60             # seconds between looks at prices, and at the chart
-KINDS = (("story", "story"), ("news times", "news"), ("Type auto", "mode"), ("Live Bookmap contract", "contract"),
-         ("big bubbles", "bubbles"), ("price do next", "response"), ("Type yes to place", "trade"),
-         ("still open", "close"))
+KINDS = (("Type yes to place", "trade"), ("still open", "close"))
+CHOICES = ("auto", "ask", "pause", "resume")
 MARKET_NAMES = {"NAS100_USD": "Nasdaq 100", "SPX500_USD": "S&P 500"}
 
 
@@ -44,9 +44,10 @@ def next_look(setup, now):
 class Screen:
     def __init__(self, echo=print, clock=lambda: datetime.now(timezone.utc)):
         self.echo, self.clock = echo, clock
-        self.lock, self.wake = threading.Condition(), threading.Event()
+        self.lock, self.wake = threading.Condition(threading.RLock()), threading.Event()
         self.log, self.view, self.question, self.answer = [], {}, None, None
         self.stopping, self.finished, self.checked = False, None, None
+        self.choose, self.wishes = None, []             # the bot's own `choose`, and switches it has not handled yet
         self.trouble, self.looked, self.charted, self.count, self.trades = False, 0, 0, 0, None
 
     # --- what the bot calls, always from its own thread ------------------------------------------
@@ -69,6 +70,7 @@ class Screen:
             self.question, self.answer = {"id": self.count, "kind": kind, "text": question.strip().rstrip(":"), "end": end}, None
             try:
                 while self.answer is None and not self.stopping:
+                    self.switch()
                     left = None if end is None else end - time.monotonic()
                     if left is not None and left <= 0:
                         return None
@@ -80,12 +82,20 @@ class Screen:
 
     def sleep(self, seconds):
         self.wake.wait(max(0, seconds))
+        self.wake.clear()
+        self.switch()
         self.interrupt()
+
+    def switch(self):
+        """Hand Jason's switches to the bot, in the bot's own thread."""
+        while self.wishes and self.choose:
+            choice = self.wishes.pop(0)
+            self.choose(choice)
+            self.view = {**self.view, **({"mode": choice} if choice in ("auto", "ask") else {"paused": choice == "pause"})}
 
     def interrupt(self):
         if self.stopping:
             self.stopping = False
-            self.wake.clear()
             raise KeyboardInterrupt
 
     def refresh(self, trader, trouble):
@@ -120,8 +130,7 @@ class Screen:
         live = {"C": trader.held, **({trader.active["setup"]: trader.active} if trader.active else {})}
         names = [n for n in setups.NAMES if setups.MARKETS[n] in trader.shape]
         return {"rules": trader.config["version"], "account": trader.client.account[-3:],
-                "mode": "auto" if trader.auto_day == trade_date(now) else "ask" if trade_date(now) in trader.macro else None,
-                "traded": bool(trader.macro.get(trade_date(now), {}).get("understood", True)),
+                "mode": trader.mode, "paused": trader.paused == trade_date(now),
                 "setups": [{"letter": n, "name": setups.NAMES[n].split(": ")[1], "market": MARKET_NAMES[setups.MARKETS[n]],
                             "open": bool(live.get(n)), "next": next_look(n, now), "trades": len(mine),
                             "winners": sum(e["result"] > 0 for e in mine), "r": sum(e["r"] or 0 for e in mine),
@@ -191,6 +200,11 @@ class Screen:
                 if not isinstance(body.get("answer"), str) or len(body["answer"]) > 2000:
                     raise ValueError("that answer cannot be used")
                 self.answer = body["answer"]
+            elif path == "/api/choose":
+                if body.get("choice") not in CHOICES or not self.choose:
+                    raise ValueError("that choice cannot be used now")
+                self.wishes.append(body["choice"])
+                self.wake.set()
             elif path == "/api/stop":
                 self.stopping = True
                 self.wake.set()

@@ -54,6 +54,10 @@ dl { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; margin:0; } dt 
     <button class="push" id="stop">Stop the bot</button>
   </header>
   <section class="card starting" id="status" role="status"><span id="light"></span><div><b id="title">Starting</b><span id="detail"></span></div></section>
+  <section class="card row" id="how" hidden style="align-items:center">
+    <b>How it trades</b><button data-choice="ask">Ask me first</button><button data-choice="auto">Automatic</button>
+    <button class="push" id="pause"></button>
+  </section>
   <section class="card" id="ask" hidden aria-live="assertive"></section>
   <section class="grid stats" id="stats"></section>
   <section class="card"><h2>What it is watching for</h2><div class="scroll"><table><thead><tr><th>Setup</th><th>Market</th><th>Now</th><th class="n">Trades</th><th class="n">Winners</th><th class="n">Result</th></tr></thead><tbody id="setups"></tbody></table></div>
@@ -76,12 +80,6 @@ const tone = x => x > 0 ? "up" : x < 0 ? "down" : "";
 const send = (path, body) => fetch(path, {method: "POST", headers: {"X-Key": key, "Content-Type": "application/json"}, body: JSON.stringify(body)});
 
 const ASK = {
-  story: {title: "What is today's market story?", help: "Write it in your own words. If you don't understand today's market, choose no trades: that is a good reason not to trade.", box: "textarea", ok: "Save my story", other: [["", "No trades today"]]},
-  news: {title: "Any major US news today?", help: "Type UK times such as 13:30, 19:00. The bot stays out of the market around them.", box: "input", ok: "Save the times", other: [["none", "No major news"]]},
-  mode: {title: "How should it trade today?", help: "This choice is only for today, with pretend money.", other: [["auto", "Automatic: place trades by itself", 1], ["ask", "Ask me before each trade"]]},
-  contract: {title: "Are you watching live Bookmap?", help: "Type the contract, e.g. MNQH2027. Delayed data counts as no.", box: "input", ok: "Save the contract", other: [["none", "No live Bookmap"]]},
-  bubbles: {title: "Bookmap: who made the big bubbles?", other: [["buyers", "Buyers"], ["sellers", "Sellers"], ["none", "None"], ["skip", "Skip"]]},
-  response: {title: "Bookmap: what did price do next?", other: [["up", "Up"], ["down", "Down"], ["flat", "Flat"], ["skip", "Skip"]]},
   trade: {title: "Place this demo trade?", other: [["yes", "Yes, place it", 1], ["no", "No trade"]]},
   close: {title: "A Nasdaq demo trade is still open. Close it now?", help: "If you leave it open, OANDA holds its stop, but nothing else will close it on time.", other: [["yes", "Yes, close it", 1], ["no", "Leave it open"]]},
   text: {title: "The bot has a question", box: "input", ok: "Send", other: []}};
@@ -94,7 +92,7 @@ function ask(q) {
     const a = ASK[q.kind] || ASK.text, buttons = el("div", null, "row");
     box.replaceChildren(el("h2", a.title));
     if (a.help || q.kind === "text") box.append(el("p", a.help || q.text));
-    if (["trade", "bubbles", "response"].includes(q.kind)) box.append(el("pre", q.offer.join("\n").replaceAll("=== ", "").replaceAll(" ===", "").replace(/ {2,}/g, "  ")));
+    if (q.kind === "trade") box.append(el("pre", q.offer.join("\n").replaceAll("=== ", "").replaceAll(" ===", "").replace(/ {2,}/g, "  ")));
     const answer = async text => {
       box.querySelectorAll("button").forEach(b => b.disabled = true);
       try { const r = await send("/api/answer", {id: q.id, answer: text}); if (!r.ok) throw 0; }
@@ -116,7 +114,7 @@ function ask(q) {
 }
 
 function status(s) {
-  const quiet = s.traded === false ? "No market story today, so it places no new trades." : s.mode === "auto" ? "It places today's demo trades by itself." : s.mode === "ask" ? "It asks you before each trade." : "";
+  const quiet = s.paused ? "Paused: no new trades today. Open trades are still looked after." : s.mode === "auto" ? "It places demo trades by itself." : s.mode === "ask" ? "It asks you before each trade." : "";
   const words = {working: ["The bot is working", `Last check ${s.age} second${s.age === 1 ? "" : "s"} ago. ${quiet}`], question: ["The bot is waiting for you", "Answer the question below. Until then it does nothing else."],
     trouble: ["Connection trouble", "OANDA is not answering. It keeps trying, and no trade can start until it answers."],
     late: ["The bot has gone quiet", `Its last check was ${s.age} seconds ago. Look at the Terminal window.`],
@@ -126,6 +124,9 @@ function status(s) {
   if ($("title").textContent !== words[0]) $("title").textContent = words[0];
   $("detail").textContent = words[1];
   document.title = words[0] + " | Trading Lab";
+  $("how").hidden = !s.mode || ["off", "stopped"].includes(s.status);
+  document.querySelectorAll("[data-choice]").forEach(b => { const on = b.dataset.choice === s.mode; b.className = on ? "main" : ""; b.setAttribute("aria-pressed", on); });
+  $("pause").textContent = s.paused ? "Allow new trades again" : "Pause new trades today"; $("pause").value = s.paused ? "resume" : "pause";
   $("stop").hidden = ["off", "stopped"].includes(s.status);
 }
 
@@ -200,6 +201,9 @@ async function tick() {
   setTimeout(tick, 2000);
 }
 $("stop").onclick = async () => { if (confirm("Stop the bot? It will not look for trades or close any until you start it again.")) { $("stop").disabled = true; try { await send("/api/stop", {}); } catch {} $("stop").disabled = false; } };
+const choose = async choice => { try { if (!(await send("/api/choose", {choice})).ok) throw 0; } catch { alert("That did not reach the bot. Please try again."); } };
+document.querySelectorAll("[data-choice]").forEach(b => b.onclick = () => { if (b.getAttribute("aria-pressed") !== "true" && (b.dataset.choice === "ask" || confirm("Let the bot place demo trades by itself, today and every day, until you switch it back? Pretend money only."))) choose(b.dataset.choice); });
+$("pause").onclick = () => choose($("pause").value);
 tick();
 </script>
 </body>
