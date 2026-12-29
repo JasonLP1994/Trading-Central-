@@ -9,12 +9,12 @@ Last updated: 29 December 2026.
 | [NQ liquidity sweep playbook, Candace Lau](https://www.chartfanatics.com/strategies/nq-liquidity-sweep-reversal-scalping-strategy) | **Yes** | Written rules |
 | [Auction market playbook, Fabio](https://www.chartfanatics.com/strategies/auction-market-strategy) | **Yes** | Written rules |
 | [Bookmap dot filtering](https://bookmap.com/learning-center/getting-started/volume/volume-dots-filtering) | Partly | Page text only; the lesson is a video behind a login |
-| Bollinger reality, youtu.be/AVVM-FyewLg | No | A search result links it to a Marci Silfrain interview |
+| Little RZY video, Marci Silfrain, youtu.be/AVVM-FyewLg | Transcript only | Pasted by Jason; the charts on screen were not seen |
 | Trading philosophy, youtu.be/tvERE-Beu2U | No | Nothing |
 | Bookmap order flow, youtu.be/3hpEo_n8Ohw | No | Nothing |
 | Candace Lau, youtu.be/-kGVL93XfyE | No | Nothing |
 
-YouTube is blocked in the cloud workspace. **Transcripts supplied by Jason are the best fix.**
+YouTube asks this cloud workspace to sign in, so videos cannot be read from here. **Transcripts supplied by Jason are the best fix.**
 
 ### Little RZY: what the playbook says
 SOURCE: Chart Fanatics page above, written for swing trading in stocks, futures and crypto.
@@ -149,3 +149,20 @@ Research only, on past data that has now been looked at. Each entry is simulated
 A fixed 2R target instead gave -0.06R for all setups and -0.12R for the RISK group.
 
 **Decision:** no rule changes. The 2:1 rule rejected entries that lost on average. DIRECTION has too few cases to judge.
+
+## Setup A (Little RZY) on real prices: failed its test (29 December 2026)
+Rules and pass mark are in `data_tools/setup_a_test.py`, saved in commit ea3590b before the result was seen. Same OANDA CFD prices and costs as above. MACRO and BOOKMAP were not tested.
+
+| Version | Trades | Winners | Average R | 95% range | Total R | Without best 5 |
+|---|---|---|---|---|---|---|
+| 2:1 minimum (the one that counts) | 106 | 27 | 0.31 | -0.31 to 1.26 | 33.2 | -29.6 |
+| 1:1 minimum (comparison) | 112 | 31 | 0.33 | -0.26 to 1.22 | 36.9 | -25.9 |
+
+- **Failed:** it had to stay profitable without its best 5 trades.
+- One short on 19 August 2025 made 40.9R from a stop only 4.4 points away. Without that single trade the 2:1 total is -7.8R.
+- Longest losing run: 11. By year: -8.0R, 38.7R, 2.4R.
+- All 106 trades were replayed against the raw prices with no mismatch.
+
+**From the video:** wait for the bounce, a new line for each pattern, take the full measured move, prefer the first one or two patterns, avoid patterns already stretched in the trend's direction. No number is given for the strong move, the line's points or the entry. The trader avoids the New York open and prefers longer charts.
+
+**Decision:** Setup A is not added to the bot. This tests our coded reading on 5-minute bars, not the trader's own judgement. These prices have now been used, so any changed version needs new data to prove itself.
