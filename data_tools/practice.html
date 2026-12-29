@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Trading practice</title>
+<style>
+:root{--bg:#f4f5f2;--card:#fff;--ink:#17211d;--soft:#5b6862;--line:#d8ddd8;--up:#0f7f72;--down:#c2481f;--mark:#5a3fc0;--band:#8a958f;--btn:#17211d;--btnink:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#111714;--card:#1a221e;--ink:#eaf0ec;--soft:#a0ada6;--line:#33403a;--up:#3dbba9;--down:#f07a4d;--mark:#b3a0ff;--band:#75827b;--btn:#eaf0ec;--btnink:#111714}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1080px;margin:auto;padding:16px}h1{font-size:1.35rem;margin:0}h2{font-size:1.15rem;margin:0 0 4px}
+p{margin:4px 0}.soft{color:var(--soft)}header,.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}header{justify-content:space-between;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+button{font:inherit;min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.main{background:var(--btn);color:var(--btnink);border-color:var(--btn);font-weight:600}button[aria-pressed=true]{border:2px solid var(--mark);font-weight:600}
+button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid var(--mark);outline-offset:2px}
+canvas{display:block;width:100%;height:min(56vh,480px);touch-action:manipulation}canvas.tap{cursor:crosshair}
+input{font:inherit;flex:1 1 260px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:8px 0}dt{color:var(--soft);font-size:.9rem}dd{margin:0;font-size:1.2rem;font-weight:600;font-variant-numeric:tabular-nums}
+.plan{font-variant-numeric:tabular-nums}.result{font-size:1.3rem;font-weight:700}#warn{color:var(--down)}.row{margin-top:10px}[hidden]{display:none!important}
+</style></head><body><main>
+<header><div><h1>Trading practice</h1><p class="soft">Real past prices. No broker, no orders, no money.</p></div>
+<div class="row" style="margin:0"><button id="mSetups">Judge a setup</button><button id="mDraw">Draw Little RZY</button></div></header>
+<p id="warn" role="status" hidden></p>
+<section class="card"><h2 id="title"></h2><p id="help"></p>
+<div class="row" id="tabs"></div><canvas id="chart"></canvas><p class="soft" id="key"></p>
+<div id="draw"><div class="row"><button id="falling">Falling line</button><button id="rising">Rising line</button><button id="moveStop">Move stop</button><button id="moveTarget">Move target</button><button id="redo">Start the line again</button></div></div>
+<p class="plan" id="plan"></p>
+<div id="ask"><div class="row"><label for="why" class="soft">Why?</label><input id="why" maxlength="200" autocomplete="off" placeholder="One short reason, in your own words"></div>
+<div class="row"><button class="main" id="take">Take</button><button class="main" id="skip">Skip</button></div></div>
+<div id="after" aria-live="polite" hidden><p class="result" id="result"></p><p id="story"></p><div class="row"><button class="main" id="next">Next chart</button></div></div>
+</section>
+<section class="card"><h2>Your score</h2><dl id="score"></dl><p id="verdict"></p>
+<p class="soft">R is the amount risked on a trade: +2R means you made twice what you risked, -1R means you lost it once. Costs are included. OANDA CFD prices, not futures. News and Bookmap are not shown.</p>
+<div class="row"><button id="save">Save my answers as a file</button><button id="reset">Start over</button></div></section>
+</main><script>
+"use strict";
+const DATA=/*DATA*/null;
+const $=id=>document.getElementById(id),KEY="trading-practice-1",canvas=$("chart"),ctx=canvas.getContext("2d");
+let saved={setups:[],drawings:[]},mode="setups",round,view="main",line,tool,done,geo;
+try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&Array.isArray(x.setups)&&Array.isArray(x.drawings))saved=x}catch{}
+function warn(text){$("warn").textContent=text;$("warn").hidden=!text}
+function store(){try{localStorage.setItem(KEY,JSON.stringify(saved))}catch{warn("This browser is not keeping your score. Use “Save my answers as a file” before you close the page.")}}
+const bars=flat=>{const a=[];for(let i=0;i<flat.length;i+=4)a.push({o:flat[i]/10,h:flat[i+1]/10,l:flat[i+2]/10,c:flat[i+3]/10});return a};
+const signed=(x,n=0)=>(x>=0?"+":"")+x.toFixed(n),R=x=>signed(x,2)+"R",mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
+
+function start(m){mode=m;view="main";line=null;tool=null;done=null;
+  $("mSetups").setAttribute("aria-pressed",m=="setups");$("mDraw").setAttribute("aria-pressed",m=="drawings");
+  const used=new Set(saved[m].map(a=>a.id));round=DATA[m].find(r=>!used.has(r.id));
+  $("why").value="";$("after").hidden=true;$("take").disabled=false;$("ask").hidden=!round;$("draw").hidden=m!="drawings"||!round;
+  if(!round){$("title").textContent="You have finished every chart here";$("help").textContent="Save your answers as a file before you start over.";$("plan").textContent=$("key").textContent="";$("tabs").replaceChildren();canvas.hidden=true;score();return}
+  canvas.hidden=false;round.bars??=bars(round.main);
+  if(m=="setups"){const up=round.side=="long";
+    $("title").textContent=(round.setup=="C"?"Setup C, opening range breakout: ":"Setup B, sweep and reversal: ")+(up?"buy":"sell");
+    $("help").textContent="The chart stops where the setup appeared. Would you take this trade?";
+    $("plan").textContent=`Entry ${signed(round.entry,1)} · Stop ${signed(round.stop,1)} · Target ${signed(round.target,1)} points from the last price`}
+  else{$("title").textContent="Is there a Little RZY here?";$("falling").setAttribute("aria-pressed",false);$("rising").setAttribute("aria-pressed",false);steps()}
+  tabs();draw();score()}
+
+function steps(){let t="Choose a falling line (you think price goes down) or a rising line (up). If you see no pattern, press Skip.";
+  if(line)t=line.points.length<2?`Tap ${line.points.length?"a later":"the first"} ${line.sign>0?"low":"high"} for your line. It snaps to the candle.`:
+    tool?`Tap the chart where you want the ${tool}.`:"The target is the measured move from your line. Move the stop or target if you disagree, then choose.";
+  $("help").textContent=t;const ready=!!plan();$("moveStop").disabled=$("moveTarget").disabled=!line||line.points.length<2;$("redo").disabled=!line;$("take").disabled=!ready;
+  $("moveStop").setAttribute("aria-pressed",tool=="stop");$("moveTarget").setAttribute("aria-pressed",tool=="target");
+  if(!line||line.points.length<2){$("plan").textContent="";return}
+  const p=check();$("plan").textContent=p.problem||`${line.sign>0?"Buy":"Sell"} · Stop ${signed(line.stop,1)} · Target ${signed(line.target,1)} points from the last price · about ${p.ratio.toFixed(1)} times your risk${p.ratio<2?" (below your 2:1 rule)":""}`}
+const at=(l,i)=>{const[a,b]=l.points;return a.p+(b.p-a.p)*(i-a.i)/(b.i-a.i)};
+function measure(){const s=line.sign,b=round.bars,n=round.seen;let k=line.points[0].i,edge=-1e9;
+  for(let i=k;i<n;i++){const e=s>0?b[i].h:-b[i].l;if(e>edge){edge=e;k=i}}
+  line.k=k;line.height=edge-s*at(line,k);line.target=s*(edge+line.height);
+  let far=s*at(line,n-1);for(let i=line.points[1].i;i<n;i++)far=Math.min(far,s>0?b[i].l:-b[i].h);line.stop=s*(far-1)}
+function check(){const s=line.sign;
+  if(line.height<=0)return{problem:"Price never moved away from this line, so there is nothing to measure. Start the line again."};
+  if(s*line.target<=DATA.cost)return{problem:"The target is not ahead of the price. Move it, start again, or press Skip."};
+  if(s*line.stop>=0)return{problem:"The stop is on the wrong side of the price. Move it."};
+  if(-s*line.stop<round.size/2)return{problem:"The stop is too close: less than half an average candle. Move it further away."};
+  return{ratio:(s*line.target-DATA.cost)/(-s*line.stop+DATA.cost)}}
+function plan(){if(!line||line.points.length<2)return null;const p=check();return p.problem?null:p}
+
+/* Follow Jason's own trade. If one candle touches both, the stop counts first. */
+function follow(b,n,s,stop,target,cost){const entry=b[n].o+s*cost,risk=s*(entry-stop);
+  if(risk<=0||s*(target-entry)<=0)return{r:null,i:n,why:"not filled"};
+  const out=(price,i,why)=>({r:s*(price-entry)/risk,i,why});
+  for(let i=n;i<b.length;i++){const low=s>0?b[i].l:-b[i].h,high=s>0?b[i].h:-b[i].l;
+    if(low<=s*stop)return out(s*(Math.min(s*stop,s*b[i].o)-cost),i,"stop");
+    if(high>=s*target+cost)return out(target,i,"target")}
+  return out(b[b.length-1].c-s*cost,b.length-1,"end of chart")}
+
+function answer(choice){const why=$("why").value.trim();if(!why){warn("Type one short reason first. That is what makes this practice useful.");$("why").focus();return}
+  warn("");const a={id:round.id,choice,why,at:new Date().toISOString()};let text,end;
+  if(mode=="setups"){a.r=round.r;a.setup=round.setup;a.side=round.side;a.exit=round.exit;end=round.end;
+    text=choice=="take"?`You took it: ${R(a.r)}`:`You skipped it. It would have made ${R(a.r)}`}
+  else if(choice=="take"){const f=follow(round.bars,round.seen,line.sign,line.stop,line.target,DATA.cost);
+    Object.assign(a,{r:f.r,side:line.sign>0?"long":"short",stop:line.stop,target:line.target,exit:f.why});end=f.i;
+    text=f.r===null?"No trade: the next candle opened beyond your stop or target":`You took it: ${R(f.r)}`}
+  else{end=round.bars.length-1;text="You skipped it"}
+  done={end};saved[mode].push(a);store();view="main";tool=null;
+  $("result").textContent=text;$("story").textContent=(a.exit?`It ended at: ${a.exit}. `:"")+`This was ${round.date}.`;
+  $("ask").hidden=true;$("draw").hidden=true;$("after").hidden=false;tabs();draw();score();$("next").focus()}
+
+function tabs(){const names=mode=="setups"?{main:"5-minute",hour:"1-hour",day:"Daily"}:{main:"1-hour",day:"Daily"};
+  $("tabs").replaceChildren(...Object.entries(names).map(([k,t])=>{const b=document.createElement("button");b.textContent=t;b.setAttribute("aria-pressed",k==view);b.onclick=()=>{view=k;tabs();draw()};return b}));
+  $("key").textContent=(view=="main"?"":"Background only, up to the moment the chart stops. ")+"Grey lines are the Bollinger Bands. Prices are points from the last price; the date stays hidden until you answer."}
+
+function draw(){if(!round||canvas.hidden)return;const css=getComputedStyle(document.documentElement),col=n=>css.getPropertyValue("--"+n).trim();
+  const W=canvas.clientWidth,H=canvas.clientHeight,d=devicePixelRatio||1;canvas.width=W*d;canvas.height=H*d;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H);
+  const main=view=="main",all=main?round.bars:bars(round[view]),n=main?(done?Math.min(all.length,done.end+7):round.seen):all.length;
+  const small=W<600,first=Math.max(20,n-(small?55:main&&done?140:110)),b=all.slice(0,n),slots=n-first+(main&&!done?8:2),marks=[];
+  if(main&&mode=="setups")marks.push(["Entry",round.entry,"ink"],["Stop",round.stop,"down"],["Target",round.target,"up"]);
+  if(main&&line?.points.length==2)marks.push(["Stop",line.stop,"down"],["Target",line.target,"up"]);
+  if(main&&round.range)marks.push(["Range",round.range[0],"mark"],["Range",round.range[1],"mark"]);
+  let lo=Math.min(...b.slice(first).map(x=>x.l),...marks.map(m=>m[1])),hi=Math.max(...b.slice(first).map(x=>x.h),...marks.map(m=>m[1])),pad=(hi-lo)*.06||1;lo-=pad;hi+=pad;
+  const right=small?88:104,PW=W-right,PH=H-24,step=PW/slots,x=i=>(i-first+.5)*step,y=p=>(hi-p)/(hi-lo)*PH;geo={first,step,n,lo,hi,PH,PW};
+  ctx.font="12px system-ui";ctx.textBaseline="middle";
+  const raw=(hi-lo)/6,mag=10**Math.floor(Math.log10(raw)),unit=[1,2,5,10].map(k=>k*mag).find(k=>k>=raw);
+  for(let p=Math.ceil(lo/unit)*unit;p<=hi;p+=unit){ctx.strokeStyle=col("line");ctx.beginPath();ctx.moveTo(0,y(p));ctx.lineTo(PW,y(p));ctx.stroke();
+    if(!marks.some(m=>Math.abs(y(m[1])-y(p))<13)){ctx.fillStyle=col("soft");ctx.fillText(signed(p,unit<1?1:0),PW+6,y(p))}}
+  ctx.save();ctx.beginPath();ctx.rect(0,0,PW,PH);ctx.clip();
+  for(const k of[-2,0,2]){ctx.strokeStyle=col("band");ctx.setLineDash(k?[]:[5,4]);ctx.beginPath();let pen=false;
+    for(let i=Math.max(first,19);i<n;i++){const c=b.slice(i-19,i+1).map(z=>z.c),m=mean(c),v=m+k*Math.sqrt(mean(c.map(z=>(z-m)**2)));pen?ctx.lineTo(x(i),y(v)):ctx.moveTo(x(i),y(v));pen=true}ctx.stroke()}
+  ctx.setLineDash([]);
+  for(let i=first;i<n;i++){const z=b[i],up=z.c>=z.o,w=Math.max(1,step*.66);ctx.strokeStyle=ctx.fillStyle=col(up?"up":"down");ctx.beginPath();ctx.moveTo(x(i),y(z.h));ctx.lineTo(x(i),y(z.l));ctx.stroke();
+    const t=y(Math.max(z.o,z.c)),h=Math.max(1,Math.abs(y(z.o)-y(z.c)));if(up&&w>3){ctx.fillStyle=col("card");ctx.fillRect(x(i)-w/2,t,w,h);ctx.strokeRect(x(i)-w/2,t,w,h)}else ctx.fillRect(x(i)-w/2,t,w,h)}
+  if(main&&done){ctx.strokeStyle=col("soft");ctx.setLineDash([3,4]);ctx.beginPath();const s=x(round.seen)-step/2;ctx.moveTo(s,0);ctx.lineTo(s,PH);ctx.stroke();ctx.setLineDash([])}
+  if(main&&line){ctx.strokeStyle=ctx.fillStyle=col("mark");ctx.lineWidth=2;for(const p of line.points){ctx.beginPath();ctx.arc(x(p.i),y(p.p),5,0,7);ctx.fill()}
+    if(line.points.length==2){const a=line.points[0].i,z=n+4;ctx.beginPath();ctx.moveTo(x(a),y(at(line,a)));ctx.lineTo(x(z),y(at(line,z)));ctx.stroke();
+      if(line.height>0){ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(x(line.k),y(at(line,line.k)));ctx.lineTo(x(line.k),y(line.target));ctx.stroke();ctx.setLineDash([])}}ctx.lineWidth=1}
+  ctx.restore();
+  const labels=marks.map(m=>({m,t:Math.min(PH-7,Math.max(8,y(m[1])))})).sort((a,b)=>a.t-b.t);
+  for(let i=1;i<labels.length;i++)labels[i].t=Math.max(labels[i].t,labels[i-1].t+14);
+  for(const{m,t}of labels){ctx.strokeStyle=ctx.fillStyle=col(m[2]);ctx.setLineDash([7,4]);ctx.beginPath();ctx.moveTo(0,y(m[1]));ctx.lineTo(PW,y(m[1]));ctx.stroke();ctx.setLineDash([]);ctx.fillText(`${m[0]} ${signed(m[1])}`,PW+6,t)}
+  if(main){ctx.fillStyle=col("soft");ctx.textAlign="center";const every=Math.ceil(70/step);for(let i=first+Math.floor(every/2);i<n;i+=every)ctx.fillText(round.clock[i],x(i),PH+13);ctx.textAlign="left"}
+  canvas.className=main&&!done&&line&&(tool||line.points.length<2)?"tap":"";
+  canvas.setAttribute("role","img");canvas.setAttribute("aria-label",`${$("title").textContent}. ${n-first} candles. ${$("plan").textContent}`)}
+
+canvas.onclick=e=>{if(mode!="drawings"||view!="main"||done||!line)return;const q=canvas.getBoundingClientRect(),px=e.clientX-q.left,py=e.clientY-q.top;
+  if(px>geo.PW||py>geo.PH)return;
+  if(line.points.length<2){const i=Math.min(geo.n-1,Math.max(geo.first,Math.round(px/geo.step-.5)+geo.first));
+    if(line.points.length&&i<=line.points[0].i){warn("The second point must be later than the first.");return}
+    warn("");line.points.push({i,p:line.sign>0?round.bars[i].l:round.bars[i].h});if(line.points.length==2)measure()}
+  else if(tool){line[tool]=geo.hi-py/geo.PH*(geo.hi-geo.lo);tool=null}else return;
+  steps();draw()};
+function direction(s){line={sign:s,points:[]};tool=null;view="main";$("falling").setAttribute("aria-pressed",s<0);$("rising").setAttribute("aria-pressed",s>0);tabs();steps();draw()}
+$("falling").onclick=()=>direction(-1);$("rising").onclick=()=>direction(1);$("redo").onclick=()=>direction(line.sign);
+for(const[id,t]of[["moveStop","stop"],["moveTarget","target"]])$(id).onclick=()=>{tool=tool==t?null:t;view="main";tabs();steps();draw()};
+
+function score(){const a=saved[mode],took=a.filter(x=>x.choice=="take"&&x.r!==null).map(x=>x.r),left=a.filter(x=>x.choice=="skip"&&typeof x.r=="number").map(x=>x.r);
+  const avg=x=>x.length?R(mean(x)):"none yet",rows=[["Charts done",`${a.length} of ${DATA[mode].length}`],["Trades taken",took.length],["Winners",took.filter(r=>r>0).length],["Average you took",avg(took)]];
+  if(mode=="setups")rows.push(["Average you skipped",avg(left)],["Average of all shown",avg(took.concat(left))]);else rows.push(["Total",took.length?R(took.reduce((s,x)=>s+x,0)):"none yet"]);
+  $("score").replaceChildren(...rows.map(([k,v])=>{const d=document.createElement("div"),t=document.createElement("dt"),e=document.createElement("dd");t.textContent=k;e.textContent=v;d.append(t,e);return d}));
+  const se=x=>x.length>1?x.reduce((s,v)=>s+(v-mean(x))**2,0)/(x.length-1)/x.length:0;let text;
+  if(mode=="setups"){if(took.length<30||left.length<30)text="Too early to judge. You need at least 30 taken and 30 skipped.";
+    else{const gap=mean(took)-mean(left),clear=Math.abs(gap)>2*Math.sqrt(se(took)+se(left));text=!clear?"No clear difference yet between what you take and what you skip. It could be luck.":gap>0?"The trades you take have done clearly better than the ones you skip. Keep checking on new charts.":"The trades you skip have done clearly better than the ones you take. Read your reasons again."}}
+  else if(took.length<30)text="Too early to judge. You need at least 30 trades.";
+  else{const clear=Math.abs(mean(took))>2*Math.sqrt(se(took));text=!clear?"Not clearly different from zero yet. It could be luck.":mean(took)>0?"Your drawn trades have made a clear profit here. Keep checking on new charts.":"Your drawn trades have made a clear loss here."}
+  $("verdict").textContent=text}
+
+$("take").onclick=()=>answer("take");$("skip").onclick=()=>answer("skip");$("next").onclick=()=>{start(mode);scrollTo(0,0)};
+$("mSetups").onclick=()=>start("setups");$("mDraw").onclick=()=>start("drawings");
+$("reset").onclick=()=>{if(saved[mode].length&&confirm("Delete your answers for this type of practice? This cannot be undone.")){saved[mode]=[];store();start(mode)}};
+$("save").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(saved,null,1)],{type:"application/json"}));a.download="my-practice-answers.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e4)};
+addEventListener("resize",draw);matchMedia("(prefers-color-scheme:dark)").addEventListener("change",draw);start("setups");
+</script></body></html>

@@ -97,6 +97,17 @@ If you have **live** NQ or MNQ data on Bookmap, it also asks who made the big bu
 
 Bookmap shows futures orders, not OANDA's CFD, so BOOKMAP is always NOT TESTED here. Judge these results separately from futures results.
 
+## Practice mode
+Judge real past setups with the future hidden, or draw Little RZY lines yourself. It has no broker connection and places no orders.
+
+```bash
+python3 -m data_tools.practice --data data/YOUR-FILE.zip
+```
+
+Then double-click `data/practice.html`. Your answers stay in that browser; **Save my answers as a file** makes a copy. The page contains your price data, so keep it off GitHub.
+
+Setup scores come from the backtests. Drawn trades include costs but not overnight charges, and if one candle touches both the stop and the target, the stop counts. Do not change a setup's rules because of these charts: they are the prices it was tested on.
+
 ## A paper-trading day
 1. Write the briefing: `python3 -m bot.main brief --data data/mnq.csv`.
 2. On the dashboard, record today's market story and major event times.
