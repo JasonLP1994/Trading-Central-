@@ -499,3 +499,22 @@ Rules, 24 versions, the way to choose and the exam: `data_tools/crt_improve.py`,
 - The 2010 to 2017 prices are now used for Setup D. They are still unseen for A, B and C.
 
 **Decision:** on 29 December 2026 Jason chose to add it to the next demo bot update, last in line (B, A, C, D) and with its own score.
+
+## Setups A, B, C and D in one account (29 December 2026)
+`data_tools/together_test.py`, committed in 14100a4 before the run. The bot's limits: one trade at a time, at most 3 a day, order B, A, C, D. 2018 to 13 November 2026, after costs. **These prices were used to build the setups, so the numbers are too kind, most of all for D.**
+
+| Line-up | Trades | Total R | Without best 5 | Worst drop | Years with a profit |
+|---|---|---|---|---|---|
+| **A, B, C and D** | 3,791 | 166.0 | 144.3 | 20.9 | 9 of 9 |
+| A, B and C | 3,343 | 100.4 | 81.1 | 24.4 | 8 of 9 |
+| B, C and D | 3,920 | 182.2 | 160.5 | 23.9 | 8 of 9 |
+| C and D | 3,347 | 168.2 | 146.5 | 13.0 | 9 of 9 |
+| B alone | 1,845 | 101.4 | 91.4 | 25.8 | 7 of 9 |
+
+- The totals of the four setups alone (42.8, 101.4, 73.0 and 95.9R) cannot be added: they compete for one place. Beside A and C, B missed 580 trades worth 68.5R because another trade was open.
+- **A, B and C together made no more than B alone.** D is what adds something: 65.6R more, and a smaller worst drop.
+- The worst day was -3.0R, inside the 2% daily loss limit.
+- All 15 line-ups were compared after the main run, as information. The gaps between the good ones are small and come from used prices, so they are not a reason to change the plan.
+- Checks: each setup alone gives the same totals as its own test, and no two trades overlap.
+
+**Decision:** the update keeps all four. Setup A adds least, so its separate score is the one to watch.
