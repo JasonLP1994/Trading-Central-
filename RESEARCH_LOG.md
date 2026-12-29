@@ -10,6 +10,7 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 | **Setup A** | C | Opening range breakout with the 1-hour trend | Passed narrowly; in the demo bot |
 | **Setup B** | E | Opening range gap or retest | Passed on used prices; not in the bot |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
+| dropped | (tried as new Setup C) | London breakout | Failed |
 | dropped | A | Little RZY | Failed |
 | dropped | B | Sweep and reversal | Too few trades; still on in the demo bot until its next update |
 | dropped | D | Overnight hold | Failed |
@@ -274,5 +275,18 @@ Logic from Tradexsayan's Short "ICT 15 Minute Trading Strategy", from Jason's re
 - **Drawing check afterwards:** in 83 trades the broken swing was not the furthest point of its move, which is looser than the video. The 308 others made -12.8R, so this does not explain the failure. This is a split of the same run, not a new test.
 - New York entries made 2.4R (111 trades), entries before New York -14.6R (280). Keeping only New York now would be choosing after seeing the answer.
 - Every trade agreed with the raw candles, and a separate check of each pattern against the rules found no faults.
+
+**Decision:** not added to the bot. Setup C is still open.
+
+## London breakout, tried as the new Setup C: failed (29 December 2026)
+Rules and marks: `data_tools/london_test.py`, committed in 60c685d before the single run. OANDA CFD, not futures; MACRO, news and BOOKMAP not tested.
+
+| Trades | Winners | Average R | 95% range | Total R | Without best 5 | Before costs | Worst drop |
+|---|---|---|---|---|---|---|---|
+| 475 | 218 | -0.06 | -0.13 to 0.01 | -29.3 | -39.3 | -16.2 | 42.2 |
+
+- **Failed three of four marks:** no profit after costs, none without the best 5, and only 1 of 3 years was positive (-23.7R, -11.8R, 6.1R). It lost before costs too.
+- Longs -12.9R, shorts -16.4R. Only 18 trades reached the target; 112 hit the stop and 345 ran out of time (47.2R).
+- Every trade agreed with the raw candles.
 
 **Decision:** not added to the bot. Setup C is still open.
