@@ -9,7 +9,7 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 |---|---|---|---|
 | **Setup A** | C | Opening range breakout with the 1-hour trend | Passed narrowly; in the demo bot |
 | **Setup B** | E | Opening range gap or retest | Passed on used prices; not in the bot |
-| **Setup C** | (9 a.m. model) | 9 a.m. model, entries by 10:00 New York time | Passed its planned check, with weak spots; not in the bot |
+| **Setup C** | (9 a.m. model) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
 | dropped | (tried as new Setup C) | London breakout | Failed |
 | dropped | (tried as new Setup C) | Fake move and gap reversal (PO3 + IFVG) | First version failed; an improved one is a lead, not a pass |
@@ -356,3 +356,20 @@ Logic from MassimoTSR's TikTok video, from Jason's recording. Rules, 16 versions
 - About half the entries come before New York opens, when the bot does not trade today.
 
 **Decision:** Setup C, for the demo account only. Not in the bot yet.
+
+## The 9 a.m. model with the video's exact 1-minute entry: fail, and Setup C is not proven (29 December 2026)
+Rules, 32 versions and marks: `data_tools/nine_am_minute.py`, committed in fce13ea before the single run. Prices: histdata.com 1-minute bid prices, 2 January 2024 to 13 November 2026 (`data_tools/minute_prices.py`; 2024 from the shared folder of the GitHub project philipperemy/FX-1-Minute-Data, the rest from the site). OANDA's spreads. Index CFD, not futures; MACRO, news and BOOKMAP not tested.
+
+| Version, all to 13 November 2026 | Trades | Winners | Total R | Without best 5 | Worst drop | By year |
+|---|---|---|---|---|---|---|
+| **Exact: 1-minute, both signs, by 11:00** | 628 | 184 | 27.9 (average 0.04, 95% range -0.10 to 0.19) | **-16.1** | 34.5 | 13.2, 24.3, -9.7 |
+| Chosen on 2024 and 2025: both signs, by 10:00, 2R, room | 608 | 208 | 15.4 | 5.4 | 28.3 | 22.8, 7.7, **-15.0** |
+| Setup C (5-minute), OANDA prices | 374 | 128 | 22.4 | -4.9 | 27.8 | 20.8, 5.5, -3.9 |
+| Setup C (5-minute), histdata.com prices | 374 | 128 | 26.3 | -1.8 | 30.6 | 31.5, 3.9, -9.2 |
+
+- **The exact entry passed three of four marks and failed "without the best 5". The chosen version failed 2026.** 12 of 32 versions qualified on 2024 and 2025, but only 1 of 32 made a profit in 2026 (0.9R). It does not replace Setup C.
+- Costs: the exact entry made 94.4R before costs and 27.9R after. The middle stop was 22 points.
+- **Correction to the entry above:** Setup C's 2026 check passed only because of the 15 trades after 13 November (11.6R). Up to then 2026 was a loss on both price sources. The pass still stands as planned, but it is weak evidence.
+- **A and B on the second source:** on the days both sources gave a trade, A made 20.7R with OANDA and 14.2R with histdata.com (205 days), and B 20.5R and 13.2R (422 days). Profitable on both, and a little lower. The second source has summer gaps, so the safety rule refused about a third of the days, and full totals cannot be compared.
+- Checks: every exact-entry trade matched the rules, and a separate calculation gave 27.9R. The source's clock was matched to OANDA day by day.
+- 2026 has now been used in several tests. It is no longer unseen for the 9 a.m. model.
