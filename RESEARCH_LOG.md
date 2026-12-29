@@ -11,6 +11,8 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 | **Setup B** | E | Opening range gap or retest, 5-minute candles | Passed, also on 2018 to 2023; not in the bot yet |
 | **Setup C** | (noise area) | Intraday momentum out of the noise area, main version | Passed on 2018 to 2023 and on 2024 to 2026; not in the bot yet |
 | **Setup D** | (CRT) | Candle range theory, improved: 1-hour candles, quiet days, liquidity sweep, out after candle 3 | Passed on practice prices, and narrowly on unseen 2010 to 2017 prices; not in the bot yet |
+| candidate for E | (DAX London) | DAX: breakout of the range before the London open, with the daily trend | Passed on 2018 to 2023 and 2024 to 2026, but its prices miss 2021, 2022 and most of 2018 and 2023; not in the bot |
+| lead | (Nasdaq range) | Nasdaq: breakout of the 6 hours before the New York open | Passed both periods; competes with A, B and C, so it adds nothing beside them yet |
 | dropped | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
 | dropped | (tried as new Setup C) | Doji pullback on 1-minute Heikin Ashi candles | Failed, even before costs |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
@@ -518,3 +520,32 @@ Rules, 24 versions, the way to choose and the exam: `data_tools/crt_improve.py`,
 - Checks: each setup alone gives the same totals as its own test, and no two trades overlap.
 
 **Decision:** the update keeps all four. Setup A adds least, so its separate score is the one to watch.
+
+## Other markets and times (29 December 2026)
+Jason's question: which markets suit the strategies, and what time is best for each? histdata.com 1-minute prices, 2018 to 13 November 2026, and Binance for Bitcoin. **All costs except the Nasdaq's are assumed.** Oil was left out: its free prices miss 2024 to May 2026. Weeks when Europe and New York change clocks apart are left out.
+
+**1. Setups A to D unchanged** (`data_tools/markets_test.py`, committed in 0376b3e before the run) on ten markets at the Tokyo, London and New York opens, 120 mixes.
+- **The Nasdaq at New York time is the only place where all four qualified.** At the Tokyo and London opens none did.
+- Of 6 other picks from 2018 to 2023, 1 passed 2024 to 2026: Setup B on the S&P 500 at New York (11.1R, then 30.4R). 8 of 108 mixes that had not qualified passed too, so one pass can be luck. It is weak: 0.024R a trade, range -0.040 to 0.087; with 1.5 times the costs 2018 to 2023 becomes -13.1R; and it moves with the Nasdaq's Setup B (correlation 0.51).
+- Failed picks: A on the S&P 500, on the DAX at Tokyo time, on the Nikkei at Tokyo (56.0R, then -18.2R) and on Bitcoin; C on the S&P 500 (57.8R, then 9.3R, a loss without its best 5).
+- Gold: nothing qualified. With almost no costs A, B and C were mostly positive, so gold's costs matter; real OANDA spreads could change this a little.
+- **Setup D qualified on no other market. That is a warning that it may be fitted to the Nasdaq.**
+- Bitcoin was dropped by Jason (too volatile), and UK rules ban crypto derivatives for retail customers.
+
+**2. Setups made for each session** (`data_tools/sessions_test.py`, committed in 6989fc6 before the run). A break of the 6-hour range before the open, and a fake break that comes back inside. Eight markets, three opens, 192 mixes. 5 picks from 2018 to 2023, **3 passed** 2024 to 2026; of 182 mixes that had not qualified, 3 passed.
+
+| Pick | 2018 to 2023 | 2024 to 2026 | Without best 5 | Result |
+|---|---|---|---|---|
+| Nasdaq, New York, break, held to the end | 102.7R, 1,218 trades | 63.0R, 606 trades | 68.6, 29.4 | **PASS** |
+| DAX, London, break with the trend, 2R | 33.3R, 133 trades | 25.0R, 322 trades | 23.3, 15.0 | **PASS** |
+| DAX, New York, fake break to the middle | 33.0R, 312 trades | 18.9R, 120 trades | 5.9, 1.2 | PASS, narrowly |
+| S&P 500, New York, break, held to the end | 68.9R, 1,130 trades | 24.9R, 578 trades | 29.5, -10.1 | FAIL |
+| Nasdaq, London, fake break | 63.4R, 399 trades | 11.6R, 163 trades | 33.4, -11.8 | FAIL |
+
+- Checks: a second program following trades on 1-minute candles gave 164.2R, 58.2R and 51.3R, against 165.7R, 58.3R and 52.0R.
+- **Nasdaq break:** 0.091R a trade, range 0.020 to 0.162, a profit in all nine years, 120.3R left at three times the costs; worst drop 27.1R. But it is close to A, B and C (correlations 0.65, 0.46 and 0.51), and with one trade at a time it adds nothing beside them: A to D 194.5R, with it 172.9 to 190.8R. (These four-setup totals leave out the clock-change weeks, so they differ from the earlier 166.0R.)
+- **DAX London:** 0.128R a trade, range 0.012 to 0.244; worst drop 14.1R; 26.0R left at twice the costs. Correlation with A to D about 0, and it ends before New York opens. **Its weak point is missing prices:** almost all its trades are from 2019, 2020 and 2024 to 2026, because the free files have no early-morning DAX prices in 2018, 2021, 2022 and most of 2023. By year: 23.5, 14.0, -4.3 (2023, 7 trades), 12.2, 13.8, -1.0.
+- **DAX fake break:** profit almost gone without its best 5, range includes zero.
+- Nothing suited the Tokyo open, gold, the FTSE 100, the Nikkei, EUR/USD or GBP/USD in either test.
+
+**Decision:** nothing added. The DAX setup is the candidate for Setup E. Next: the missing years from another free source, as a fresh exam, and OANDA's real DAX spread.
