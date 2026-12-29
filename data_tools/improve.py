@@ -32,7 +32,7 @@ from data_tools.oanda_backtest import NAME, new_york_spread, read, settings
 FIVE, TARGETS = timedelta(minutes=5), ("2R", "3R", "none")
 
 
-def entries(bars, spreads, days=None):
+def entries(bars, spreads, days=None, sweep=True):
     """{setup: [entry]}, each with its stop, own target (if any) and what the filters need.
 
     days: for prices with gaps at night. Setups A and B then use exactly these days, whose New York candles are all there.
@@ -48,6 +48,8 @@ def entries(bars, spreads, days=None):
             first = t["entry_time"] <= windows(t["day"])["new_york"][0] + timedelta(minutes=75)
             out[name].append({"i": i, "sign": sign, "stop": t["stop"], "own": None, "day": t["day"], "first hour": first,
                               "with trend": market.trend_1h(i - 1) == sign, "gap only": t.get("kind") == "gap"})
+    if not sweep:
+        return out
     found = zone_sweep_test.signals(zone_sweep_test.fifteen(bars), 1) + zone_sweep_test.signals(zone_sweep_test.fifteen(bars), -1)
     for s in sorted(found, key=lambda s: s["at"]):
         i, day = index.get(s["at"]), trade_date(s["at"])

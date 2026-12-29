@@ -18,9 +18,9 @@ from bot.sessions import UTC, is_trading_day, trade_date, windows
 LONDON, MINUTE, FIVE = ZoneInfo("Europe/London"), timedelta(minutes=1), timedelta(minutes=5)
 
 
-def read_minutes(folder, zone=LONDON, behind=5):
+def read_minutes(folder, zone=LONDON, behind=5, only="*.zip"):
     """zone and behind: the file's clock is that place's time minus so many hours. 2010 to 2017: NEW_YORK and 0."""
-    files, shifts, bars = sorted(Path(folder).glob("*.zip")), {}, []
+    files, shifts, bars = sorted(Path(folder).glob(only)), {}, []
     if not files:
         raise SafetyError(f"no zip files in {folder}")
     for path in files:

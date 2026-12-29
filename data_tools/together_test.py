@@ -54,11 +54,15 @@ def c_signals(candles, moves, before, cost):
 def signals(folder, cost):
     """{day: [signal]} for the four setups."""
     use_older_calendar()
-    minutes = read_minutes(folder)
+    return signals_from(read_minutes(folder), cost, lambda d: not any(a <= d <= z for a, z in UNSURE))
+
+
+def signals_from(minutes, cost, wanted):
+    """The same from 1-minute candles. wanted(day) says whether a day may be used."""
     bars = fives(minutes)
-    days = {d for d in whole_days(bars) if not any(a <= d <= z for a, z in UNSURE)}
+    days = {d for d in whole_days(bars) if wanted(d)}
     out = {d: [] for d in sorted(days)}
-    found = improve.entries(bars, {b.time: 2 * (cost - 0.25) for b in bars}, days)
+    found = improve.entries(bars, {b.time: 2 * (cost - 0.25) for b in bars}, days, sweep=False)
     for name in "AB":
         for e in found[name]:
             result = improve.follow(bars, e, "2R", False, cost)
