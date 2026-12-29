@@ -7,3 +7,5 @@
 - **v3** (2026-12-29): Jason chose (29 Dec 2026): a separate bot may trade OANDA's Nasdaq CFD on a PRACTICE account only, with Jason approving each trade. BOOKMAP is NOT TESTED there. The strategy, risk limits and futures paper rules are unchanged; the new files are now locked too
 
 - **v4** (2026-12-29): Jason asked (29 Dec 2026): the OANDA demo bot also asks what Bookmap shows and saves it as a note. It never passes, blocks or places a trade; strategy and limits are unchanged
+
+- **v5** (2026-12-29): Jason asked (29 Dec 2026): the OANDA demo bot also offers Setup C, the opening range breakout, with the rules tested in data_tools/setup_c_test.py. Its past profit was tiny and unproven. Demo only: futures backtests and paper trading do not use it. Setup B, the risk limits and Jason's yes for every trade are unchanged

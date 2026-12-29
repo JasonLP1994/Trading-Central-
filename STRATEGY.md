@@ -30,6 +30,15 @@ Measured on the last 20 finished 15-minute moves. **Efficiency** is the net move
 
 The playbook (page 6) also leaves its detection thresholds as a research task. So the current version is called a stand-in, `trend_pullback_proxy`. It needs an IMBALANCE, a line through the last two swing lows of an up-trend, a touch and rejection of that line, and a target that projects the pullback's height beyond the high. Short trades mirror this. It can be backtested but **cannot** pass the checklist in paper trading.
 
+## Setup C: opening range breakout
+**Status: OANDA demo only, unproven.** Not from the playbook. On three years of OANDA prices it made 0.035R a trade over 364 trades, which could be luck. See `RESEARCH_LOG.md`.
+
+1. **Range:** the high and low of the first 15 minutes of New York.
+2. **Breakout:** the first 5-minute close beyond the range in the direction of the 1-hour trend, up to 2 hours after the range is set. One a day.
+3. **Stop:** 4 ticks beyond the other side of the range, and at least one average candle away.
+4. **Target:** twice the risk, set from the real entry price. **Exit** before New York closes.
+5. **Demo only:** no trade if price moves more than a quarter of the stop distance while waiting for `yes`. REALITY and BOOKMAP are NOT TESTED for this setup; MACRO still applies.
+
 ## Setup B: AMD reality pingback
 **Status: coded from Jason's playbook (pages 7 and 8), awaiting real data.**
 

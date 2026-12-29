@@ -1,3 +1,4 @@
+import functools
 import json
 import re
 import tempfile
@@ -10,7 +11,9 @@ from urllib.parse import parse_qs, urlparse
 
 from bot.config import RULE_FILES, ROOT, SafetyError, load_config
 from bot.futures_data import load_futures, write_fake_futures
+from bot.market import Market
 from bot.sessions import trade_date, windows
+from bot.setups import detect
 from data_tools.oanda_backtest import NAME
 from demo import oanda_client, trader
 from tests.test_oanda import candle
@@ -18,6 +21,12 @@ from tests.test_oanda import candle
 CONFIG = load_config()
 _folder = tempfile.TemporaryDirectory()
 unittest.addModuleCleanup(_folder.cleanup)
+
+
+@functools.cache
+def MARKET(seed):
+    prices(seed)
+    return Market(load_futures(Path(_folder.name) / f"{seed}.csv", CONFIG), CONFIG)
 
 
 def prices(seed):
@@ -30,6 +39,11 @@ def prices(seed):
 # Made-up days on which the fixed rules find a complete setup: (seed, side, time the signal bar closed)
 LONG = 26, "long", datetime(2026, 6, 8, 15, 0, tzinfo=timezone.utc)
 SHORT = 3, "short", datetime(2026, 6, 26, 16, 35, tzinfo=timezone.utc)
+
+# Setup C: the first breakout of a day, one each way, and a second breakout on the first of those days
+BREAK_LONG = 26, "long", datetime(2026, 6, 16, 14, 0, tzinfo=timezone.utc)
+BREAK_SHORT = 3, "short", datetime(2026, 6, 15, 14, 0, tzinfo=timezone.utc)
+BREAK_AGAIN = 26, "long", datetime(2026, 6, 16, 14, 15, tzinfo=timezone.utc)
 
 
 class Pretend(BaseHTTPRequestHandler):
@@ -181,9 +195,58 @@ class DemoTests(unittest.TestCase):
             self.assertNotIn("pretend-key", self.journal.read_text() + "".join(self.w.said))
 
     def test_nothing_but_yes_places_a_trade(self):
-        for answer in (None, "", "no", "y", "ok go", "yes please"):
-            self.go(self.start(approve=answer))
-            self.assertEqual((self.w.orders, self.events()[-1]), ([], "not approved"))
+        for case in (LONG, BREAK_LONG):
+            for answer in (None, "", "no", "y", "ok go", "yes please"):
+                self.go(self.start(case, approve=answer))
+                self.assertEqual((self.w.orders, self.events()[-1]), ([], "not approved"))
+
+    def test_setup_c_order_stop_target_and_records(self):
+        for case in (BREAK_LONG, BREAK_SHORT):
+            bot = self.start(case)
+            self.go(bot)
+            order, = self.w.orders
+            day = windows(trade_date(case[2]))["new_york"][0]
+            opening = [b for b in self.w.bars if day <= b.time < day + timedelta(minutes=15)]
+            sign = 1 if self.side == "long" else -1
+            stop = min(b.low for b in opening) - 1 if sign == 1 else max(b.high for b in opening) + 1
+            entry, target = float(order["priceBound"]), float(order["takeProfitOnFill"]["price"])
+            self.assertAlmostEqual(float(order["stopLossOnFill"]["price"]), stop, delta=0.06)
+            self.assertAlmostEqual((target - entry) / (entry - stop), 2, delta=0.1)
+            self.assertGreater(int(order["units"]) * sign, 0)
+            self.assertLessEqual(abs(int(order["units"]) * (entry - stop)) * 0.8, 250)
+            self.assertIn("opening_breakout", order["tradeClientExtensions"]["comment"])
+            self.assertIn("SETUP C", " ".join(self.w.said))
+            self.assertIn("UNPROVEN", " ".join(self.w.said))
+            again = trader.Trader(bot.client, CONFIG, lambda *a: "", self.w.said.append,
+                                  lambda: self.w.now, lambda x: None, self.journal)
+            again.step()                                  # after a restart the result still names its setup
+            self.w.finish("1", 50)
+            again.step()
+            closed, = [e for e in map(json.loads, self.journal.read_text().splitlines()) if e["event"] == "closed"]
+            self.assertIn("opening_breakout", closed["signal"])
+
+    def test_setup_c_only_the_first_breakout_of_the_day(self):
+        self.go(self.start(BREAK_AGAIN))
+        self.assertEqual(self.w.orders, [])
+        self.assertNotIn("SETUP C", " ".join(self.w.said))
+
+    def test_setup_c_is_blocked_by_news_and_by_a_price_that_ran_away(self):
+        self.go(self.start(BREAK_LONG, news="15:05"))      # UK summer time: five minutes after the signal
+        self.assertEqual(self.w.orders, [])
+
+        def ran():
+            i = next(i for i, b in enumerate(self.w.bars) if b.time + timedelta(minutes=5) > self.w.now)
+            b = self.w.bars[i]
+            self.w.bars[i] = type(b)(b.time, b.open + 30, b.high + 30, b.low, b.close + 30, b.volume)
+            return "yes"
+        self.go(self.start(BREAK_LONG, approve=ran))
+        self.assertEqual(self.w.orders, [])
+        self.assertIn("moved too far", " ".join(self.w.said))
+
+    def test_setup_c_is_for_the_demo_only(self):
+        self.assertFalse(CONFIG["setups"]["opening_breakout"]["enabled"])
+        found = {c.setup for i in range(200, 1500) for c in detect(MARKET(26), i, CONFIG)}
+        self.assertNotIn("opening_breakout", found)
 
     def test_bookmap_is_a_note_and_never_a_check(self):
         def note(): return next(e for e in map(json.loads, self.journal.read_text().splitlines()) if e["event"] == "bookmap")

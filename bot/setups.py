@@ -1,5 +1,8 @@
 """Setup detection. These rules are experiments, not proven signals."""
 from dataclasses import dataclass, field
+from datetime import timedelta
+
+from bot.sessions import is_trading_day
 
 
 @dataclass(frozen=True)
@@ -167,7 +170,35 @@ def trend_pullback_proxy(market, i, config):
     return found
 
 
-DETECTORS = {"amd_reversal": amd_reversal, "trend_pullback_proxy": trend_pullback_proxy}
+def opening_breakout(market, i, config):
+    """Setup C: a close beyond the first 15 minutes' range, with the 1-hour trend. OANDA demo only.
+
+    The rules are those tested in data_tools/setup_c_test.py. The key is the same all day, so only the
+    day's first breakout counts. The target is set in checklist.plan_trade, from the entry price.
+    """
+    s, session, day = config["setups"]["opening_breakout"], config["session"], market.days[i]
+    if not is_trading_day(day) or market.atr[i] is None:
+        return []
+    start, end = market.windows[day]["new_york"]
+    ready = start + timedelta(minutes=session["observe_minutes"])
+    latest = min(ready + timedelta(minutes=s["latest_entry_minutes"]),
+                 end - timedelta(minutes=session["last_entry_minutes_before_close"]))
+    trend, levels = market.trend_1h(i), market.levels(i)
+    if not trend or not ready < market.close_time(i) <= latest or "opening range high" not in levels:
+        return []
+    side, near, far = ("long", "high", "low") if trend == 1 else ("short", "low", "high")
+    v, tick = _View(market, side), config["instruments"][market.label.instrument]["tick"]
+    edge = levels[f"opening range {near}"][0]
+    stop = levels[f"opening range {far}"][0] - trend * s["stop_buffer_ticks"] * tick
+    if not v.close(i) > trend * edge >= v.close(i - 1) or \
+            v.close(i) - trend * stop < s["min_stop_atr"] * market.atr[i]:
+        return []
+    return [Candidate("opening_breakout", side, i, stop, (), True, ("breakout", day, "opening range"),
+                      f"closed beyond the opening range {near} at {edge:.2f}")]
+
+
+DETECTORS = {"amd_reversal": amd_reversal, "trend_pullback_proxy": trend_pullback_proxy,
+             "opening_breakout": opening_breakout}
 
 
 def detect(market, i, config):

@@ -34,6 +34,9 @@ UNITS = 2                   # one "contract" in our rules moves $2 a point, like
 ANSWER_SECONDS = 240        # no answer in this time means no trade
 HISTORY = timedelta(days=14)
 JOURNAL = ROOT / "data" / "demo-journal.jsonl"
+NAMES = {"amd_reversal": "SETUP B: sweep and reversal", "opening_breakout": "SETUP C: opening range breakout",
+         "trend_pullback_proxy": "Trend pullback (backtests only)"}
+MAX_DRIFT = 0.25            # Setup C: no trade if price moved more than this share of the stop distance
 
 
 class DemoEvidence(Evidence):
@@ -107,6 +110,8 @@ class Trader:
     def broker(self, quote, account):
         config = settings(self.config, quote["spread"])
         config["instruments"][NAME]["point_value"] = UNITS * quote["rate"]     # in the account's own currency
+        for setup in config["setups"].values():
+            setup["enabled"] = setup["enabled"] or setup.get("demo", False)
         return config, FuturesBroker(config, NAME, account.equity)
 
     # --- one step -------------------------------------------------------------------------------
@@ -177,19 +182,23 @@ class Trader:
             self.note("setup", signal=sid, result=overall, checks=checks, plan=plan)
             if overall != PASS:
                 why = "; ".join(f"{n}: {d}" for n, s, d in checks if s not in (PASS, NOT_TESTED))
-                self.say(f"{self.clock().astimezone(UK):%H:%M} {candidate.side} setup, not traded. {why}")
+                self.say(f"{self.clock().astimezone(UK):%H:%M} {NAMES[candidate.setup]}, {candidate.side}, "
+                         f"not traded. {why}")
                 continue
             self.offer(market, candidate, checks, plan, sid)
             return
 
     def offer(self, market, candidate, checks, plan, sid):
         currency = self.client.summary()["currency"]
-        self.say("\n=== SETUP FOUND (OANDA CFD, pretend money) ===")
+        self.say(f"\n=== {NAMES[candidate.setup]} (OANDA CFD, pretend money) ===")
+        self.say("  UNPROVEN: past tests have not shown that this setup makes money.")
         for name, status, detail in checks:
             self.say(f"  {name:<10}{status:<11}{detail}")
         self.say(f"  {'BUY' if candidate.side == 'long' else 'SELL'} {plan['contracts'] * UNITS} units near "
                  f"{plan['entry']:,.1f}, stop {candidate.stop:,.1f}, target {plan['target']:,.1f} ({plan['target_name']})")
         self.say(f"  Planned risk {plan['risk']:,.2f} {currency}, reward about {plan['ratio']:.1f} times that.")
+        if candidate.setup == "opening_breakout":
+            self.say("  The target is set again from the real entry price. The stop does not move.")
         self.say(f"  You have {ANSWER_SECONDS // 60} minutes in total to answer.")
         end = self.clock() + timedelta(seconds=ANSWER_SECONDS)
         self.ask_bookmap(candidate.side, sid, end)
@@ -229,7 +238,10 @@ class Trader:
         status, why, plan = checklist.plan_trade(market, broker, candidate, quote["mid"], account)
         if status != PASS:
             return why
-        if plan["target"] != seen_plan["target"]:
+        if candidate.setup == "opening_breakout":
+            if abs(plan["entry"] - seen_plan["entry"]) > MAX_DRIFT * abs(seen_plan["entry"] - candidate.stop):
+                return "the price moved too far while waiting"
+        elif plan["target"] != seen_plan["target"]:
             return "the target changed while waiting"
         units, price = sign * min(plan["contracts"], seen_plan["contracts"]) * UNITS, lambda p: f"{p:.{self.digits}f}"
         client_id = f"{TAG}-{int(signal_time.timestamp())}"
@@ -237,7 +249,7 @@ class Trader:
                  "positionFill": "OPEN_ONLY", "priceBound": price(plan["entry"]),
                  "stopLossOnFill": {"price": price(candidate.stop), "timeInForce": "GTC"},
                  "takeProfitOnFill": {"price": price(plan["target"]), "timeInForce": "GTC"},
-                 "tradeClientExtensions": {"id": client_id, "tag": TAG}}
+                 "tradeClientExtensions": {"id": client_id, "tag": TAG, "comment": sid}}
         self.note("order", signal=sid, order=order, plan=plan)
         try:
             reply = self.client.order(order)
@@ -283,7 +295,7 @@ class Trader:
 
     def watch(self, trade):
         if not self.active or self.active["id"] != trade["id"]:
-            self.active = {"id": trade["id"]}
+            self.active = {"id": trade["id"], "signal": trade["clientExtensions"].get("comment")}
             self.say("Found the bot's open demo trade and watching it.")
             self.protect(trade["id"])
         day = trade_date(moment(trade["openTime"]))

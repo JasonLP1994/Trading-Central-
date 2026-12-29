@@ -1,4 +1,5 @@
 """The seven-point pre-trade checklist. It is not an estimate of the chance of success."""
+import math
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -36,10 +37,16 @@ def plan_trade(market, broker, candidate, price, account):
     each = broker.risk_per_contract(entry, candidate.stop)
     # The target is chosen by a fixed rule BEFORE looking at the ratio, so a distant target is never
     # picked just to improve it.
-    name, target = choose_target(market.config, candidate, entry, sign)
-    if target is None:
-        return FAIL, "no realistic target ahead", None
-    target = round(target / broker.tick) * broker.tick
+    if candidate.setup == "opening_breakout":       # Setup C has no level ahead: a fixed multiple of the risk
+        reward = market.config["setups"]["opening_breakout"]["reward_to_risk"]
+        distance = (reward * each + 2 * broker.commission) / broker.point_value
+        name, target = f"{reward:g} times the risk", sign * math.ceil(
+            (sign * entry + distance) / broker.tick + 1e-6) * broker.tick
+    else:
+        name, target = choose_target(market.config, candidate, entry, sign)
+        if target is None:
+            return FAIL, "no realistic target ahead", None
+        target = round(target / broker.tick) * broker.tick
     ratio = ((target - entry) * sign * broker.point_value - 2 * broker.commission) / each
     if ratio < r["min_reward_to_risk"]:
         return FAIL, f"{name} offers {ratio:.1f}:1, need {r['min_reward_to_risk']:g}:1", None
@@ -77,7 +84,8 @@ def run(market, broker, candidate, account, evidence=None):
 
     start, end = entry_window(market, i)
     now, levels = market.close_time(i), market.levels(i)
-    needed = {f"{n} {k}" for n in ("previous day", "asian", "london", "opening range") for k in ("high", "low")}
+    names = ("opening range",) if c.setup == "opening_breakout" else ("previous day", "asian", "london", "opening range")
+    needed = {f"{n} {k}" for n in names for k in ("high", "low")}
     if not is_trading_day(market.days[i]) or now >= end:
         results["SESSION"] = FAIL, "outside the New York entry window"
     elif now < start:
@@ -91,7 +99,10 @@ def run(market, broker, candidate, account, evidence=None):
 
     regime, direction = market.regime(i)
     sign = 1 if c.side == "long" else -1
-    if regime == "UNCLEAR":
+    if c.setup == "opening_breakout":
+        ok = market.trend_1h(i) == sign
+        results["DIRECTION"] = (PASS if ok else FAIL), f"1-hour trend {'agrees' if ok else 'does not agree'}"
+    elif regime == "UNCLEAR":
         results["DIRECTION"] = FAIL, "regime unclear: no trade"
     elif c.setup == "amd_reversal":
         ok = regime != "IMBALANCE" or direction == sign
@@ -101,7 +112,9 @@ def run(market, broker, candidate, account, evidence=None):
         results["DIRECTION"] = (PASS if ok else FAIL), f"{regime} and a {c.side} continuation"
 
     middle, vwap, close = market.middle[i], market.vwap[i], market.bars[i].close
-    if middle is None or vwap is None:
+    if c.setup == "opening_breakout":
+        results["REALITY"] = NOT_TESTED, "not part of Setup C's tested rules"
+    elif middle is None or vwap is None:
         results["REALITY"] = FAIL, "Bollinger Bands or VWAP unavailable"
     elif c.setup == "amd_reversal":
         ok = c.evidence["overextended"] and max((middle - close) * sign, (vwap - close) * sign) > 0

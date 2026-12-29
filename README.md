@@ -89,7 +89,7 @@ Then watch the New York session:
 python3 -m demo.trader run
 ```
 
-It asks for your market story and news times, waits for Setup B, shows the checks and plan, and places the trade only if you type `yes` within 4 minutes. It then checks everything again at the current price. OANDA holds the stop and target. The bot closes the trade 5 minutes before the New York close, **but only while it is running**, so keep the Mac on.
+It asks for your market story and news times, waits for Setup B or Setup C (the opening range breakout), shows the checks and plan, and places the trade only if you type `yes` within 4 minutes. It then checks everything again at the current price. OANDA holds the stop and target. The bot closes the trade 5 minutes before the New York close, **but only while it is running**, so keep the Mac on.
 
 Watch it in Terminal, in the OANDA app or website (switched to the demo account), or in `data/demo-journal.jsonl`.
 

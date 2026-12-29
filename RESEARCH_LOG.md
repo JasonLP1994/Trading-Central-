@@ -190,4 +190,4 @@ Rules and marks are in `data_tools/setup_c_test.py`, saved in commit c63a1bf bef
 - 5 days were skipped for gaps and 381 had no breakout with the trend. All 364 trades matched a replay of the raw prices.
 - It is the fourth idea tried on these prices, so a narrow pass is weaker evidence than it looks.
 
-**Decision:** not added to the bot. Jason decides whether it earns a demo trial. The rules must not be tuned on these prices.
+**Decision:** Jason chose a demo trial (rules v5), approving each trade. The demo version chose the same trade on 363 of the 364 tested ones. The rules must not be tuned on these prices.
