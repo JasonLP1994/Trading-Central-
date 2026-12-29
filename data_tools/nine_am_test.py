@@ -45,7 +45,7 @@ def at(day, hour):
     return datetime.combine(day, time(hour), NEW_YORK).astimezone(UTC)
 
 
-def signals(bars, spreads):
+def signals(bars, spreads, step=FIVE):
     """({day: [entry]}, reasons for no signal). Longs are the chart turned upside down."""
     index, average = {b.time: i for i, b in enumerate(bars)}, fmean(spreads.values())
     out, skipped = {}, defaultdict(int)
@@ -53,11 +53,11 @@ def signals(bars, spreads):
         if not is_trading_day(day):
             continue
         a, s = index.get(at(day, 8)), index.get(at(day, 9))
-        if a is None or s is None or s - a != 12 or a < ATR:
+        if a is None or s is None or s - a != timedelta(hours=1) // step or a < ATR:
             skipped["candles missing"] += 1
             continue
         top, bottom = max(b.high for b in bars[a:s]), min(b.low for b in bars[a:s])
-        found = _reversals(bars, a, s, top, bottom, at(day, 10), at(day, 11), skipped)
+        found = _reversals(bars, a, s, top, bottom, at(day, 10), at(day, 11), skipped, step)
         for e in found:
             i = e["i"]
             e.update(day=day, cost=max(average, spreads[bars[i - 1].time]) / 2 + 0.25)
@@ -70,11 +70,11 @@ def signals(bars, spreads):
     return out, dict(skipped)
 
 
-def _reversals(bars, a, s, top, bottom, hit_by, last, skipped):
+def _reversals(bars, a, s, top, bottom, hit_by, last, skipped, step):
     way = 0
     for i in range(s, len(bars) - 1):
         b = bars[i]
-        if i > s and b.time != bars[i - 1].time + FIVE:
+        if i > s and b.time != bars[i - 1].time + step:
             skipped["candles missing"] += 1
             return []
         up, down = b.high > top, b.low < bottom
@@ -91,7 +91,7 @@ def _reversals(bars, a, s, top, bottom, hit_by, last, skipped):
     low = lambda k: min(way * bars[k].high, way * bars[k].low)
     target, hit, gap, closed, found = way * (top if way == 1 else bottom), i, None, False, []
     for i in range(a + 2, len(bars) - 1):
-        if bars[i + 1].time != bars[i].time + FIVE or bars[i + 1].time > last:
+        if bars[i + 1].time != bars[i].time + step or bars[i + 1].time > last:
             break
         if gap is not None and c(i) > gap:
             closed, gap = closed or i >= hit, None
