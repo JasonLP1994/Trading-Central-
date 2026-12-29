@@ -5,8 +5,7 @@
     python3 -m demo.trader score      show what each setup has made so far, without connecting
 
 The fixed rules in demo/setups.py choose the setup, stop and target. The limits in config/system.json choose the size.
-Setup A is switched off (setups.ORDER).
-OANDA holds every stop, and the target of B and D. This program closes C by its half-hourly check, D after an hour
+OANDA holds every stop, and the target of B. This program closes A by its half-hourly check, B after an hour
 and everything 5 minutes before New York closes, so it has to stay running while a trade is open. Each day Jason makes the
 MACRO check and types "auto" to let the bot place that day's demo trades, or anything else to approve each one. BOOKMAP is
 always NOT TESTED here: Bookmap shows futures orders, not OANDA's CFD. What Jason sees on Bookmap is saved as a note, to
@@ -26,10 +25,9 @@ from datetime import datetime, timedelta, timezone
 from bot import order_flow
 from bot.checklist import FAIL, NOT_TESTED, PASS, Account, Evidence
 from bot.config import ROOT, SafetyError, load_config
-from bot.futures_data import FuturesData, Label, expiry
-from bot.market import Market
+from bot.futures_data import expiry
 from bot.sessions import UK, is_trading_day, trade_date, windows
-from data_tools.oanda_backtest import NAME, add_candles, settings
+from data_tools.oanda_backtest import NAME, add_candles
 from demo import setups
 from demo.oanda_client import Client, Unreachable
 
@@ -37,9 +35,8 @@ TAG = "trading-lab"
 UNITS = 2                   # one "contract" in our limits moves $2 a point, like MNQ. One CFD unit moves $1.
 ANSWER_SECONDS = 240        # no answer in this time means no trade
 HISTORY = timedelta(days=30)      # long enough for 14 whole New York sessions
-RECENT = timedelta(days=14)       # what the 1-hour trend and average candle are worked out from
 LATE = timedelta(seconds=90)      # a setup seen later than this after its candle closed is skipped
-UNCHECKED = timedelta(minutes=5)  # Setup C is closed if its half-hourly check cannot be made for this long
+UNCHECKED = timedelta(minutes=5)  # Setup A is closed if its half-hourly check cannot be made for this long
 JOURNAL = ROOT / "data" / "demo-journal.jsonl"
 MAX_DRIFT = 0.25            # no trade if price moved more than this share of the stop distance while waiting
 
@@ -58,8 +55,8 @@ class Trader:
         self.bookmap_contract = None      # the live NQ or MNQ contract on Jason's Bookmap today, if any
         self.digits = None
         self.past = None, []              # (day, the 5-minute candles before it)
-        self.looked = None                # the last half-hourly check of an open Setup C trade
-        self.again = False                # Setup C was just closed by its check, so this candle may still be used
+        self.looked = None                # the last half-hourly check of an open Setup A trade
+        self.again = False                # Setup A was just closed by its check, so this candle may still be used
 
     def note(self, event, **details):
         self.journal.parent.mkdir(parents=True, exist_ok=True)
@@ -146,25 +143,18 @@ class Trader:
         if not today:
             self.say("One of today's New York candles is missing, so this one is skipped.")
             return []
-        if set("AB") & set(setups.ORDER) and bars[-1].time + setups.FIVE <= opens + timedelta(minutes=135):
-            recent = [b for b in bars if b.time >= opens - RECENT]
-            market = Market(FuturesData(Label(NAME, "OANDA", "CFD", 5, "OANDA practice, mid prices", 0), recent),
-                            settings(self.config, quote["spread"]))
-            first = len(recent) - len(today)
-            found["A"] = setups.setup_a(market, first, price, cost)
-            found["B"] = setups.setup_b(market, first, price, cost)
         if not history:
-            self.idle("OANDA's past prices do not have 14 whole New York days, so Setups C and D are off.")
+            self.idle("OANDA's past prices do not have 14 whole New York days, so no setup can be judged.")
         else:
-            found["C"] = setups.setup_c(today, history, closes, price, cost)
-            if "D" not in used and setups.d_is_due(today, closes):
+            found["A"] = setups.setup_a(today, history, closes, price, cost)
+            if "B" not in used and setups.b_is_due(today, closes):
                 end = bars[-1].time + setups.FIVE
                 minutes = self.fetch(opens - timedelta(hours=3), end, "M1")
                 if minutes and minutes[-1].time + setups.MINUTE == end:
-                    found["D"] = setups.setup_d(today, history, {(b.time - opens) // setups.MINUTE: b for b in minutes},
+                    found["B"] = setups.setup_b(today, history, {(b.time - opens) // setups.MINUTE: b for b in minutes},
                                                 price, cost)
                 else:
-                    self.say("OANDA's 1-minute prices are late, so Setup D is skipped this time.")
+                    self.say("OANDA's 1-minute prices are late, so Setup B is skipped this time.")
         return [found[name] for name in setups.ORDER if found.get(name)]
 
     # --- one step -------------------------------------------------------------------------------
@@ -185,7 +175,7 @@ class Trader:
             return self.idle("The US market is closed today.")
         session = windows(today)["new_york"]
         first = session[0] + timedelta(minutes=self.config["session"]["observe_minutes"])
-        if now >= session[1] - setups.C_D_LATEST + LATE:
+        if now >= session[1] - setups.LATEST + LATE:
             return self.idle("No new trades today: the entry window has finished.")
         if today not in self.macro:
             self.ask_macro(today)
@@ -252,7 +242,7 @@ class Trader:
         points = (entry - signal.stop) * sign + cost               # lost at the stop, costs included
         if points <= 2 * cost:
             return None, "price is already beyond the stop"
-        target = signal.target if signal.reward is None else entry + sign * signal.reward * points
+        target = signal.target
         if target is not None and (target - entry) * sign <= 0:
             return None, "price is already at the target"
         each = points * quote["rate"]                              # for one CFD unit, in the account's own currency
@@ -263,7 +253,7 @@ class Trader:
                 "units": units, "risk": each * units}, f"{units} units, {each * units:,.0f} at risk"
 
     def way_out(self, signal, day):
-        if signal.setup == "C":
+        if signal.setup == "A":
             return "no target: checked every half hour until New York closes"
         end = setups.deadline(signal.setup, signal.at, day)
         return f"closed at {end.astimezone(UK):%H:%M} UK time if neither is reached"
@@ -385,13 +375,13 @@ class Trader:
                            and e.get("account") == self.client.account[-3:]), {})
             self.active = {"id": trade["id"], "signal": comment, "setup": setup, "risk": opened.get("risk")}
             self.say("Found the bot's open demo trade and watching it.")
-            self.protect(trade["id"], setup != "C")
+            self.protect(trade["id"], setup != "A")
         now, day = self.clock(), trade_date(moment(trade["openTime"]))
         end = setups.deadline(setup, at, day)
         if now >= end:
             early = end < windows(day)["new_york"][1] - setups.FLATTEN
             return self.leave(trade, "Candle 3 has ended" if early else "End of the New York session")
-        if setup == "C":
+        if setup == "A":
             opens = windows(day)["new_york"][0]
             look = opens + (now - opens) // timedelta(minutes=30) * timedelta(minutes=30)
             if look > at and look != self.looked:
@@ -399,7 +389,7 @@ class Trader:
                     bars = self.prices(look)
                     today = bars and setups.new_york(bars, day)
                     history = today and setups.usual_moves(bars, day)
-                    out = setups.leave_c(today, history, sign) if history else None
+                    out = setups.leave_a(today, history, sign) if history else None
                 except (Unreachable, SafetyError):
                     out = None
                 if out is None and now - look < UNCHECKED:
@@ -410,7 +400,7 @@ class Trader:
                     self.again = now - look <= LATE
                     return self.leave(trade, "Price is no longer moving more than usual")
                 self.looked = look
-                self.note("checked", trade=trade["id"], setup="C", decision="stay")
+                self.note("checked", trade=trade["id"], setup="A", decision="stay")
         return min(15, max(1, (end - now).total_seconds()))
 
     def leave(self, trade, why):

@@ -1,7 +1,9 @@
 """Try to improve Setups A, B, C and D: research only. Nothing in the bot or the demo uses this file.
 
 Jason asked for this on 29 December 2026. Everything here was written BEFORE any result of this file was seen.
-The entries come from demo/setups.py, the bot's own code. Each setup keeps its idea; every mix of a few changes is tried.
+The letters are the ones used then: A opening range breakout, B gap or retest, C momentum, D candle range theory. Since
+that evening C is called Setup A and D is called Setup B, and the first two are dropped. The entries of C and D come
+from demo/setups.py, the bot's own code; the same code for the dropped two was moved from there to this file. Each setup keeps its idea; every mix of a few changes is tried.
 
 A and B (9 versions each)
 - Which days: all; "trend", only with the daily trend (yesterday's New York close against the average of the last 20);
@@ -89,6 +91,63 @@ class _First:
         return self.bars[i]
 
 
+def _opening(market, first, latest, price):
+    """Each finished candle after the first 15 minutes: (number, candle, range high, range low, price of an entry)."""
+    bars, (opens, closes) = market.bars, market.windows[market.days[first]]["new_york"]
+    last = min(opens + latest, closes - setups.HOUR)
+    for i in range(first + 3, len(bars)):
+        if market.close_time(i) > last:
+            return
+        levels = market.levels(i)
+        yield (i, bars[i], levels["opening range high"][0], levels["opening range low"][0],
+               bars[i + 1].open if i + 1 < len(bars) else price)
+
+
+def breakout(market, first, price, cost):
+    """The day's first valid breakout, if it is the newest candle."""
+    bars = market.bars
+    for i, b, high, low, entry in _opening(market, first, timedelta(minutes=135), price):
+        way, atr = market.trend_1h(i), market.atr[i]
+        if not way or atr is None or not ((b.close > high >= bars[i - 1].close) if way == 1
+                                          else (b.close < low <= bars[i - 1].close)):
+            continue
+        stop = (low if way == 1 else high) - way * setups.TICKS
+        if (entry + way * cost - stop) * way < atr:
+            continue
+        return setups.Signal("A", way, market.close_time(i), stop, None,
+                      "closed outside the first 15 minutes, with the 1-hour trend") if i == len(bars) - 1 else None
+    return None
+
+
+def gap_or_retest(market, first, price, cost):
+    """The day's first valid gap or retest, if it is the newest candle."""
+    bars, way, broke = market.bars, 0, None
+    for i, b, high, low, entry in _opening(market, first, timedelta(minutes=120), price):
+        if way and (b.close - (high if way == 1 else low)) * way <= 0:
+            way = 0
+        if not way:
+            before = bars[i - 1].close
+            way = 1 if b.close > high >= before else -1 if b.close < low <= before else 0
+            broke = i
+        if not way or market.atr[i] is None:
+            continue
+        line = high if way == 1 else low
+        near = (lambda x: x.low) if way == 1 else (lambda x: x.high)
+        far = (lambda x: x.high) if way == 1 else (lambda x: x.low)
+        if i - broke <= 1 and (near(b) - far(bars[i - 2])) * way > 0:
+            kind, base = "gap", near(bars[i - 1])
+        elif i > broke and (near(b) - line) * way <= 0 and (b.close - b.open) * way > 0:
+            kind, base = "retest", (min if way == 1 else max)(near(x) for x in bars[broke + 1:i + 1])
+        else:
+            continue
+        stop = base - way * setups.TICKS
+        if (entry + way * cost - stop) * way < market.atr[i] / 2:
+            continue
+        return setups.Signal("B", way, market.close_time(i), stop, None,
+                      f"broke the first 15 minutes, then a {kind}") if i == len(bars) - 1 else None
+    return None
+
+
 def follow(candles, k, sign, stop, way_out, cost):
     """Setups A and B: (r, minute free again). Entered at the open of candle k."""
     price = candles[k].open + sign * cost
@@ -166,7 +225,7 @@ def signals(minutes, wanted, scaled=False, times=1.0):
         opening = (max(b.high for b in candles[:3]) - min(b.low for b in candles[:3])) / candles[0].open
         narrow = len(first) >= 14 and opening <= fmean(first[-14:])
         begin = bisect_left(starts, candles[0].time)
-        for name, find in (("A", setups.setup_a), ("B", setups.setup_b)):
+        for name, find in (("A", breakout), ("B", gap_or_retest)):
             for k in range(4, 28):
                 s = find(_Until(market, begin + k), begin, candles[k].open, cost)
                 if s:
@@ -180,15 +239,15 @@ def signals(minutes, wanted, scaled=False, times=1.0):
             length, minute = ones[day]
             moves = {i: m for i in range(5, len(candles), 6) if (m := setups.usual_move(history, i)) is not None}
             for k in range(6, len(candles) - 1, 6):
-                s = setups.setup_c(candles[:k], history, closes, candles[k].open, cost)
+                s = setups.setup_a(candles[:k], history, closes, candles[k].open, cost)
                 for v in VERSIONS["C"] if s else ():
                     if 5 * k <= v[1] and (v[0] == "all" or trend.get(day) == s.sign):
                         r, free = follow_c(candles, moves, k, s.sign, s.stop, v[2], cost)
                         found["C", v].append(("C", 5 * k, free, r))
                 now = [minute[m].open for m in range(5 * k, 5 * k + 3) if m in minute]
-                if not now or not setups.d_is_due(candles[:k], closes):
+                if not now or not setups.b_is_due(candles[:k], closes):
                     continue
-                s = setups.setup_d(candles[:k], history, {m: b for m, b in minute.items() if m < 5 * k}, now[0], cost)
+                s = setups.setup_b(candles[:k], history, {m: b for m, b in minute.items() if m < 5 * k}, now[0], cost)
                 if not s:
                     continue
                 hour = [minute[m] for m in range(5 * k - 60, 5 * k) if m in minute]

@@ -1,10 +1,10 @@
-"""The four setups of the demo bot, exactly as they were tested. This file only reads prices: it cannot place orders.
+"""The setups of the demo bot, exactly as they were tested. This file only reads prices: it cannot place orders.
 
-    A  opening range breakout with the 1-hour trend     data_tools/setup_c_test.py (old letter C)
-    B  opening range gap or retest                      data_tools/setup_e_test.py (old letter E)
-    C  momentum out of the noise area                   data_tools/noise_area_test.py, MAIN
-    D  candle range theory on quiet days                data_tools/crt_improve.py, CHOSEN
+    A  momentum out of the noise area                   data_tools/noise_area_test.py, MAIN      (called C until 29 Dec 2026)
+    B  candle range theory on quiet days                data_tools/crt_improve.py, CHOSEN        (called D until 29 Dec 2026)
 
+The opening range breakout and the gap or retest (then called A and B) were taken out by Jason on 29 December 2026, after
+they lost on 2010 to 2017 prices. Their code is in data_tools/improve_four.py.
 All prices are finished candles, plus `price`, the price now, where the tests used the next candle's opening price.
 `cost` is what one market fill costs in points: half the spread plus 0.25.
 """
@@ -14,16 +14,13 @@ from statistics import fmean
 
 from bot.sessions import is_trading_day, trade_date, windows
 
-ORDER = "BCD"                     # the setups that are switched on, first in line first. A is off: on 29 December 2026
-                                  # Jason kept only the better one of A and B (RESEARCH_LOG.md)
-NAMES = {"A": "SETUP A: opening range breakout", "B": "SETUP B: gap or retest",
-         "C": "SETUP C: momentum", "D": "SETUP D: candle range theory"}
+ORDER = "AB"                      # first in line first. They cannot both show up on the same candle
+NAMES = {"A": "SETUP A: momentum", "B": "SETUP B: candle range theory"}
 MINUTE, FIVE, HOUR = timedelta(minutes=1), timedelta(minutes=5), timedelta(hours=1)
 FLATTEN = FIVE                    # everything is closed this long before New York closes
 TICKS = 1.0                       # stops sit 4 ticks of 0.25 beyond the candle
-LOOKBACK = 14                     # days that make the usual move, for C and D
-A_B_LATEST = {"A": timedelta(minutes=135), "B": timedelta(minutes=120)}      # after the open
-C_D_LATEST = timedelta(minutes=30)                                           # before the close
+LOOKBACK = 14                     # days that make the usual move
+LATEST = timedelta(minutes=30)    # no new trade later than this before the close
 
 
 @dataclass(frozen=True)
@@ -32,8 +29,7 @@ class Signal:
     sign: int                     # 1 buys, -1 sells
     at: datetime                  # the close of the candle that made it
     stop: float
-    target: float | None          # a fixed price (D), or None
-    reward: float | None          # a multiple of the risk (A and B), or None
+    target: float | None          # a fixed price (B), or None (A)
     detail: str
 
     @property
@@ -52,7 +48,7 @@ def read_id(text):
 def deadline(setup, at, day):
     """When the bot closes the trade itself, if nothing else has."""
     end = windows(day)["new_york"][1] - FLATTEN
-    return min(end, at + HOUR) if setup == "D" else end
+    return min(end, at + HOUR) if setup == "B" else end
 
 
 def new_york(bars, day):
@@ -81,66 +77,7 @@ def usual_move(history, i):
     return fmean(known) if len(known) > LOOKBACK / 2 else None
 
 
-# --- Setup A and Setup B: `market` knows the opening range, the 1-hour trend and the average candle ----------------
-
-def _opening(market, first, latest, price):
-    """Each finished candle after the first 15 minutes: (number, candle, range high, range low, price of an entry)."""
-    bars, (opens, closes) = market.bars, market.windows[market.days[first]]["new_york"]
-    last = min(opens + latest, closes - HOUR)
-    for i in range(first + 3, len(bars)):
-        if market.close_time(i) > last:
-            return
-        levels = market.levels(i)
-        yield (i, bars[i], levels["opening range high"][0], levels["opening range low"][0],
-               bars[i + 1].open if i + 1 < len(bars) else price)
-
-
-def setup_a(market, first, price, cost):
-    """The day's first valid breakout, if it is the newest candle."""
-    bars = market.bars
-    for i, b, high, low, entry in _opening(market, first, A_B_LATEST["A"], price):
-        way, atr = market.trend_1h(i), market.atr[i]
-        if not way or atr is None or not ((b.close > high >= bars[i - 1].close) if way == 1
-                                          else (b.close < low <= bars[i - 1].close)):
-            continue
-        stop = (low if way == 1 else high) - way * TICKS
-        if (entry + way * cost - stop) * way < atr:
-            continue
-        return Signal("A", way, market.close_time(i), stop, None, 2.0,
-                      "closed outside the first 15 minutes, with the 1-hour trend") if i == len(bars) - 1 else None
-    return None
-
-
-def setup_b(market, first, price, cost):
-    """The day's first valid gap or retest, if it is the newest candle."""
-    bars, way, broke = market.bars, 0, None
-    for i, b, high, low, entry in _opening(market, first, A_B_LATEST["B"], price):
-        if way and (b.close - (high if way == 1 else low)) * way <= 0:
-            way = 0
-        if not way:
-            before = bars[i - 1].close
-            way = 1 if b.close > high >= before else -1 if b.close < low <= before else 0
-            broke = i
-        if not way or market.atr[i] is None:
-            continue
-        line = high if way == 1 else low
-        near = (lambda x: x.low) if way == 1 else (lambda x: x.high)
-        far = (lambda x: x.high) if way == 1 else (lambda x: x.low)
-        if i - broke <= 1 and (near(b) - far(bars[i - 2])) * way > 0:
-            kind, base = "gap", near(bars[i - 1])
-        elif i > broke and (near(b) - line) * way <= 0 and (b.close - b.open) * way > 0:
-            kind, base = "retest", (min if way == 1 else max)(near(x) for x in bars[broke + 1:i + 1])
-        else:
-            continue
-        stop = base - way * TICKS
-        if (entry + way * cost - stop) * way < market.atr[i] / 2:
-            continue
-        return Signal("B", way, market.close_time(i), stop, None, 2.0,
-                      f"broke the first 15 minutes, then a {kind}") if i == len(bars) - 1 else None
-    return None
-
-
-# --- Setup C -------------------------------------------------------------------------------------------------------
+# --- Setup A -------------------------------------------------------------------------------------------------------
 
 def noise_area(today, history):
     """(bottom, top, the day's average price) at the newest candle, or None."""
@@ -151,9 +88,9 @@ def noise_area(today, history):
     return opened * (1 - move), opened * (1 + move), fmean((b.high + b.low + b.close) / 3 for b in today)
 
 
-def setup_c(today, history, closes, price, cost):
+def setup_a(today, history, closes, price, cost):
     now = today[-1].time + FIVE
-    area = None if len(today) % 6 or now > closes - C_D_LATEST else noise_area(today, history)
+    area = None if len(today) % 6 or now > closes - LATEST else noise_area(today, history)
     if not area:
         return None
     (bottom, top, mean), close = area, today[-1].close
@@ -161,10 +98,10 @@ def setup_c(today, history, closes, price, cost):
     stop = bottom if way == 1 else top
     if not way or (close - mean) * way < 0 or (price - stop) * way <= 0:
         return None
-    return Signal("C", way, now, stop, None, None, "moved further from the open than usual for this time of day")
+    return Signal("A", way, now, stop, None, "moved further from the open than usual for this time of day")
 
 
-def leave_c(today, history, sign):
+def leave_a(today, history, sign):
     """At a look on the hour or half-hour: True to close, False to stay, None if it cannot be judged."""
     area = noise_area(today, history)
     if not area:
@@ -173,12 +110,12 @@ def leave_c(today, history, sign):
     return close < max(top, mean) if sign == 1 else close > min(bottom, mean)
 
 
-# --- Setup D -------------------------------------------------------------------------------------------------------
+# --- Setup B -------------------------------------------------------------------------------------------------------
 
-def d_is_due(today, closes):
+def b_is_due(today, closes):
     now = today[-1].time + FIVE
     begin = 5 * len(today)
-    return begin >= 30 and (begin - 30) % 60 == 0 and now < closes - C_D_LATEST
+    return begin >= 30 and (begin - 30) % 60 == 0 and now < closes - LATEST
 
 
 def _candle(minutes, start):
@@ -187,7 +124,7 @@ def _candle(minutes, start):
     return (max(b.high for b in part), min(b.low for b in part), part[-1].close) if len(part) >= 54 else None
 
 
-def setup_d(today, history, minutes, price, cost):
+def setup_b(today, history, minutes, price, cost):
     """minutes: {minutes after New York's open: 1-minute candle}, from 3 hours before the open."""
     begin, move = 5 * len(today), usual_move(history, len(today) - 1)
     if not move or abs(today[-1].close / today[0].open - 1) > move:                   # only inside the noise area
@@ -210,5 +147,5 @@ def setup_d(today, history, minutes, price, cost):
         return None
     if (price - stop) * way <= 0 or (target - price) * way <= 0:
         return None
-    return Signal("D", way, today[-1].time + FIVE, stop, target, None,
+    return Signal("B", way, today[-1].time + FIVE, stop, target,
                   f"the last hour swept the {'high' if way == -1 else 'low'} of the hour before and closed back inside")

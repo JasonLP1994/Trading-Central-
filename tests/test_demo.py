@@ -38,10 +38,9 @@ def at(text):
 
 
 # Made-up moments at which exactly one setup appears: (setup, side, time the candle closed). UTC; New York opens 13:30.
-CASES = [("A", "long", at("07-13T14:05")), ("A", "short", at("07-06T14:05")), ("B", "long", at("07-08T13:55")),
-         ("B", "short", at("07-02T14:15")), ("C", "long", at("07-08T14:30")), ("C", "short", at("07-15T14:00")),
-         ("D", "long", at("07-02T16:00")), ("D", "short", at("07-02T18:00"))]
-A, _, B, _, C, C_SHORT, D, _ = CASES
+CASES = [("A", "long", at("07-08T14:30")), ("A", "short", at("07-15T14:00")),
+         ("B", "long", at("07-02T16:00")), ("B", "short", at("07-02T18:00"))]
+A, A_SHORT, B, _ = CASES
 SEED = 0
 
 
@@ -143,11 +142,8 @@ class World:
 
 
 class DemoTests(unittest.TestCase):
-    def start(self, case=B, approve="yes", order="BACD", news="none", story="Calm day", bookmap=("none",), mode="ask"):
+    def start(self, case=B, approve="yes", news="none", story="Calm day", bookmap=("none",), mode="ask"):
         self.setup, self.side, signal = case
-        if order:                                       # A is switched off in the bot, but stays tested
-            self.addCleanup(setattr, setups, "ORDER", setups.ORDER)
-            setups.ORDER = order
         w = self.w = World(list(prices(SEED)), signal + timedelta(seconds=5))
         server = HTTPServer(("127.0.0.1", 0), Pretend)
         server.world = w
@@ -201,17 +197,11 @@ class DemoTests(unittest.TestCase):
             self.assertLessEqual(abs(units) * abs(entry - stop) * 0.8, 50_000 * CONFIG["risk"]["risk_per_trade"])
             self.assertEqual((order["type"], order["timeInForce"], order["positionFill"]), ("MARKET", "FOK", "OPEN_ONLY"))
             self.assertEqual(setups.read_id(order["tradeClientExtensions"]["comment"]), (self.setup, sign, case[2]))
-            if self.setup == "C":
+            if self.setup == "A":
                 self.assertNotIn("takeProfitOnFill", order)
             else:
                 target = float(order["takeProfitOnFill"]["price"])
                 self.assertGreater((target - entry) * sign, 0)
-                if self.setup in "AB":
-                    self.assertAlmostEqual((target - entry) * sign / ((entry - stop) * sign + 0.5), 2, delta=0.05)
-            if self.setup == "A":
-                opening = [b for b in self.w.bars if day <= b.time < day + timedelta(minutes=15)]
-                self.assertAlmostEqual(stop, min(b.low for b in opening) - 1 if sign == 1
-                                       else max(b.high for b in opening) + 1, delta=0.06)
             self.assertIn(setups.NAMES[self.setup], " ".join(self.w.said))
             self.assertIn("not proof", " ".join(self.w.said))
             self.assertEqual(self.events(), ["macro", "mode", "bookmap contract", "setup", "bookmap",
@@ -231,71 +221,49 @@ class DemoTests(unittest.TestCase):
         return [json.loads(x) for x in self.journal.read_text().splitlines()]
 
     def test_nothing_but_yes_places_a_trade(self):
-        for case in (A, B, C, D):
+        for case in CASES:
             for answer in (None, "", "no", "y", "ok go", "yes please"):
                 self.go(self.start(case, approve=answer))
                 self.assertEqual((self.w.orders, self.events()[-1]), ([], "not approved"))
 
-    def test_order_when_two_show_up_together(self):
-        for when, first in (("07-07T14:00", "B"), ("07-21T13:50", "B"), ("07-14T14:00", "B"), ("07-15T14:30", "B")):
-            self.go(self.start(("B", "", at(when)), mode="auto"))
-            self.assertEqual([o["tradeClientExtensions"]["comment"][0] for o in self.w.orders], [first])
+    def test_only_the_two_setups(self):
+        self.assertEqual((setups.ORDER, set(setups.NAMES)), ("AB", {"A", "B"}))
+        self.assertIn("momentum", setups.NAMES["A"])
+        self.assertIn("candle range", setups.NAMES["B"])
 
-    def test_a_is_switched_off(self):
-        self.assertEqual(setups.ORDER, "BCD")
-        for case in CASES:
-            self.go(self.start(case, mode="auto", order=None))
-            self.assertEqual(len(self.w.orders), case[0] != "A")
-        self.go(self.start(("B", "", at("07-21T13:50")), mode="auto", order=None))          # A and B together
-        self.assertEqual([o["tradeClientExtensions"]["comment"][0] for o in self.w.orders], ["B"])
-
-    def test_a_and_b_only_the_first_of_the_day(self):
-        for case in (A, B):
-            bot = self.start(case, mode="auto")
-            self.w.now = windows(trade_date(case[2]))["new_york"][0] + timedelta(minutes=20, seconds=5)
-            bot.step()
-            found = []
-            bot.look = lambda bars, day, account, used: found.extend(
-                s.setup for s in bot.signals(bars, day, bot.quote(), used))
-            while self.w.now < windows(trade_date(case[2]))["new_york"][0] + timedelta(minutes=140):
-                bot.done = None
-                bot.step()
-                self.w.now += timedelta(minutes=5)
-            self.assertEqual(found.count(case[0]), 1)
-
-    def test_setup_d_once_a_day(self):
-        bot = self.start(D, mode="auto")
+    def test_setup_b_once_a_day(self):
+        bot = self.start(B, mode="auto")
         self.go(bot)
         self.w.finish("1", 5)
-        self.w.now = CASES[7][2] + timedelta(seconds=5)         # the same day has another one two hours later
+        self.w.now = CASES[3][2] + timedelta(seconds=5)         # the same day has another one two hours later
         bot.active, bot.done = None, None
         bot.step()
         self.assertEqual(len(self.w.orders), 1)
 
-    def test_setup_d_needs_fresh_one_minute_prices(self):
-        bot = self.start(D, mode="auto")
+    def test_setup_b_needs_fresh_one_minute_prices(self):
+        bot = self.start(B, mode="auto")
         self.w.minutes_behind = 120
         self.go(bot)
         self.assertEqual(self.w.orders, [])
         self.assertIn("1-minute prices are late", " ".join(self.w.said))
 
-    def test_setup_d_closes_when_candle_3_ends_also_after_a_restart(self):
+    def test_setup_b_closes_when_candle_3_ends_also_after_a_restart(self):
         for restart in (False, True):
-            bot = self.start(D, mode="auto")
+            bot = self.start(B, mode="auto")
             self.go(bot)
             if restart:
                 bot = self.restarted()
                 bot.ask = lambda *a: ""                                      # no story: only the open trade matters
-            self.w.now = D[2] + timedelta(minutes=59, seconds=50)
+            self.w.now = B[2] + timedelta(minutes=59, seconds=50)
             self.assertLessEqual(bot.step(), 10)
             self.assertEqual(self.w.trades[0]["state"], "OPEN")
-            self.w.now = D[2] + timedelta(minutes=60)
+            self.w.now = B[2] + timedelta(minutes=60)
             bot.step()
             self.assertEqual(self.w.trades[0]["state"], "CLOSED")
             self.assertIn("Candle 3 has ended", " ".join(self.w.said))
             bot.step()
             closed = next(e for e in self.journal_events() if e["event"] == "closed")
-            self.assertEqual(closed["setup"], "D")
+            self.assertEqual(closed["setup"], "B")
             self.assertIsNotNone(closed["r"])                          # the risk is still known after a restart
 
     def restarted(self):
@@ -305,9 +273,9 @@ class DemoTests(unittest.TestCase):
         bot.client.account = "101-1"
         return bot
 
-    def test_setup_c_is_checked_every_half_hour(self):
+    def test_setup_a_is_checked_every_half_hour(self):
         for restart in (False, True):
-            for case in (C, C_SHORT):
+            for case in (A, A_SHORT):
                 bot = self.start(case, mode="auto")
                 self.go(bot)
                 if restart:
@@ -325,38 +293,38 @@ class DemoTests(unittest.TestCase):
                     self.w.now = look + timedelta(seconds=3)
                     bot.step()
                     today = [b for b in self.w.bars if opens <= b.time < look]
-                    leave = setups.leave_c(today, history, sign)
+                    leave = setups.leave_a(today, history, sign)
                     self.assertEqual(self.w.trades[0]["state"], "CLOSED" if leave else "OPEN")
                 self.w.now = end
                 bot.step()
                 self.assertEqual(self.w.trades[0]["state"], "CLOSED")
 
-    def test_setup_c_closes_when_it_cannot_be_checked(self):
-        bot = self.start(C, mode="auto")
+    def test_setup_a_closes_when_it_cannot_be_checked(self):
+        bot = self.start(A, mode="auto")
         self.go(bot)
-        self.w.bars = [b for b in self.w.bars if b.time < C[2]]                # prices stop arriving
+        self.w.bars = [b for b in self.w.bars if b.time < A[2]]                # prices stop arriving
         self.w.mid = lambda: 100
-        self.w.now = C[2] + timedelta(minutes=30, seconds=3)
+        self.w.now = A[2] + timedelta(minutes=30, seconds=3)
         self.assertEqual(bot.step(), 3)
         self.assertEqual(self.w.trades[0]["state"], "OPEN")
-        self.w.now = C[2] + timedelta(minutes=35)
+        self.w.now = A[2] + timedelta(minutes=35)
         bot.step()
         self.assertEqual(self.w.trades[0]["state"], "CLOSED")
         self.assertIn("to be safe", " ".join(self.w.said))
 
     def test_missing_prices_give_no_setup(self):
-        for case in (A, B, C, D):
+        for case in CASES:
             bot = self.start(case, mode="auto")
             gone = windows(trade_date(case[2]))["new_york"][0] + timedelta(minutes=10)
             self.w.bars = [b for b in self.w.bars if b.time != gone]
             self.go(bot)
             self.assertEqual(self.w.orders, [])
             self.assertIn("missing", " ".join(self.w.said))
-        bot = self.start(C, mode="auto")
-        self.w.bars = [b for b in self.w.bars if b.time > C[2] - timedelta(days=9)]      # too few past days
+        bot = self.start(A, mode="auto")
+        self.w.bars = [b for b in self.w.bars if b.time > A[2] - timedelta(days=9)]      # too few past days
         self.go(bot)
         self.assertEqual(self.w.orders, [])
-        self.assertIn("C and D are off", " ".join(self.w.said))
+        self.assertIn("no setup can be judged", " ".join(self.w.said))
 
     def test_a_setup_seen_late_is_skipped(self):
         bot = self.start(B, mode="auto")
@@ -366,12 +334,12 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(self.w.orders, [])
 
     def test_after_a_trade_the_next_chance_is_the_next_candle(self):
-        bot = self.start(("C", "", at("07-08T14:25")), mode="auto")
+        bot = self.start(("A", "", at("07-08T14:25")), mode="auto")
         bot.step()
         bot.active = {"id": "9", "signal": None, "setup": "B", "risk": 100}
         self.w.trades = [{"id": "9", "instrument": NAME, "state": "CLOSED", "openTime": str(self.w.now.timestamp()),
                           "closeTime": str(self.w.now.timestamp()), "realizedPL": "1", "financing": "0"}]
-        self.w.now = C[2] + timedelta(seconds=5)
+        self.w.now = A[2] + timedelta(seconds=5)
         self.w.trades[0]["closeTime"] = str(self.w.now.timestamp() - 2)         # closed just after the candle did
         bot.step()
         self.assertEqual(self.w.orders, [])
@@ -481,7 +449,7 @@ class DemoTests(unittest.TestCase):
     def test_automatic_keeps_every_safety_check(self):
         self.go(self.start(mode="auto", story=""))
         self.assertEqual(self.w.orders, [])
-        self.go(self.start(mode="auto", news="15:00"))
+        self.go(self.start(mode="auto", news="17:05"))
         self.assertEqual(self.w.orders, [])
         bot = self.start(mode="auto")
         self.lost_today()
@@ -499,7 +467,7 @@ class DemoTests(unittest.TestCase):
     def test_macro_check_blocks(self):
         self.go(self.start(story=""))
         self.assertEqual(self.w.orders, [])
-        self.go(self.start(news="15:00"))          # UK summer time: five minutes after this signal
+        self.go(self.start(news="17:05"))          # UK summer time: five minutes after this signal
         self.assertEqual(self.w.orders, [])
         self.go(self.start(news="13:30, 19:00"))
         self.assertEqual(len(self.w.orders), 1)
@@ -553,8 +521,8 @@ class DemoTests(unittest.TestCase):
         self.assertEqual(self.w.trades[0]["state"], "CLOSED")
 
     def test_restart_finds_the_trade_and_closes_it_at_the_end_of_the_session(self):
-        for case in (A, B):
-            self.go(self.start(case))
+        for case in CASES:
+            self.go(self.start(case, mode="auto"))
             w, bot = self.w, self.restarted()
             self.assertLessEqual(bot.step(), 15)
             self.assertEqual(w.trades[0]["state"], "OPEN")
@@ -563,7 +531,7 @@ class DemoTests(unittest.TestCase):
             self.assertEqual(w.trades[0]["state"], "CLOSED")
 
     def test_missing_target_is_closed_too(self):
-        bot = self.start(D, mode="auto")
+        bot = self.start(B, mode="auto")
         self.w.lose_target = True
         self.assertRaisesRegex(SafetyError, "without its stop or target", self.go, bot)
         self.assertEqual(self.w.trades[0]["state"], "CLOSED")

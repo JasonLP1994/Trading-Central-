@@ -95,17 +95,16 @@ Each day it asks for your market story and news times, then how to trade:
 - **`auto`**: the bot places that day's trades by itself when a setup passes every check.
 - **anything else**: it shows each plan and places the trade only if you type `yes` within 4 minutes.
 
-It waits for three setups. When several show up at once, the order is B, C, D:
+It waits for two setups:
 
 | Setup | When it looks (New York time) | How the trade ends |
 |---|---|---|
-| **B**: gap or retest | 9:50 to 11:30, once a day | stop, target of 2 times the risk, or 15:55 |
-| **C**: momentum | every half hour, 10:00 to 15:30 | stop, or the bot closes it at a half-hourly check |
-| **D**: candle range theory | every hour, 10:00 to 15:00, once a day | stop, target, or after one hour |
+| **A**: momentum | every half hour, 10:00 to 15:30 | stop, or the bot closes it at a half-hourly check |
+| **B**: candle range theory | every hour, 10:00 to 15:00, once a day | stop, target, or after one hour |
 
-Setup A is switched off since 29 December 2026: B was the better one of the two. Its code stays in `demo/setups.py`.
+The opening range breakout and the gap or retest, called A and B before, were taken out on 29 December 2026: they lost on 2010 to 2017 prices.
 
-Before every order it checks everything again at the current price. OANDA holds the stop, and the target of B and D. **The bot makes the other exits itself, and only while it is running**, so keep the Mac on and the window open while a trade is open. If it is restarted, it finds its open trade and carries on.
+Before every order it checks everything again at the current price. OANDA holds the stop, and B's target. **The bot makes the other exits itself, and only while it is running**, so keep the Mac on and the window open while a trade is open. If it is restarted, it finds its open trade and carries on.
 
 See what each setup has made so far (no key needed):
 

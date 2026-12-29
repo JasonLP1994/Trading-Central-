@@ -2,25 +2,25 @@
 
 Last updated: 29 December 2026.
 
-## Setup names since 29 December 2026
-Jason dropped three setups and renamed the two that passed. Everything below and the test files keep the old letters, so old results stay traceable. The bot's screens use the new letters from rules v7.
+## New names (evening of 29 December 2026)
+The names changed twice that day. **This table is the final one.** The sections below and the test files keep the letters used at the time, so old results stay traceable: there, A is the opening range breakout, B the gap or retest, C momentum and D candle range theory. Entries from earlier still use the letters in the "First letter" column.
 
-| Name now | Old letter | Setup | Status |
-|---|---|---|---|
-| **Setup A** | C | Opening range breakout with the 1-hour trend, original rules | Passed on 2018 to 2026, but **lost on 2010 to 2017**; switched off in the demo bot from rules v7 |
-| **Setup B** | E | Opening range gap or retest, 5-minute candles | Passed on 2018 to 2026, but **lost on 2010 to 2017**; in the demo bot from rules v7 |
-| **Setup C** | (noise area) | Intraday momentum out of the noise area, main version | Passed on 2018 to 2023 and on 2024 to 2026; small profit on 2010 to 2017, but not without its best 5 trades; in the demo bot from rules v7 |
-| **Setup D** | (CRT) | Candle range theory, improved: 1-hour candles, quiet days, liquidity sweep, out after candle 3 | Passed on practice prices, and narrowly on unseen 2010 to 2017 prices; in the demo bot from rules v7 |
-| candidate for E | (DAX London) | DAX: breakout of the range before the London open, with the daily trend | Passed on 2018 to 2023 and 2024 to 2026, but its prices miss 2021, 2022 and most of 2018 and 2023; not in the bot |
-| lead | (Nasdaq range) | Nasdaq: breakout of the 6 hours before the New York open | Passed both periods; competes with A, B and C, so it adds nothing beside them yet |
-| dropped | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
-| dropped | (tried as new Setup C) | Doji pullback on 1-minute Heikin Ashi candles | Failed, even before costs |
-| dropped | (tried as new Setup C) | Sweep into a zone | Failed |
-| dropped | (tried as new Setup C) | London breakout | Failed |
-| dropped | (tried as new Setup C) | Fake move and gap reversal (PO3 + IFVG) | First version failed; an improved one is a lead, not a pass |
-| dropped | A | Little RZY | Failed |
-| dropped | B | Sweep and reversal | Too few trades; taken out of the demo bot in rules v7 |
-| dropped | D | Overnight hold | Failed |
+| Name now | Earlier that day | First letter | Setup | Status |
+|---|---|---|---|---|
+| **Setup A** | C | (noise area) | Intraday momentum out of the noise area, main version | Passed on 2018 to 2023 and on 2024 to 2026; small profit on 2010 to 2017, but not without its best 5 trades; in the demo bot from rules v7 |
+| **Setup B** | D | (CRT) | Candle range theory, improved: 1-hour candles, quiet days, liquidity sweep, out after candle 3 | Passed on practice prices, and narrowly on unseen 2010 to 2017 prices; in the demo bot from rules v7 |
+| dropped | A | C | Opening range breakout with the 1-hour trend | Passed on 2018 to 2026, but **lost on 2010 to 2017** |
+| dropped | B | E | Opening range gap or retest, 5-minute candles | Passed on 2018 to 2026, but **lost on 2010 to 2017** |
+| candidate for C | | (DAX London) | DAX: breakout of the range before the London open, with the daily trend | Passed on 2018 to 2023 and 2024 to 2026, but its prices miss 2021, 2022 and most of 2018 and 2023; not in the bot |
+| lead | | (Nasdaq range) | Nasdaq: breakout of the 6 hours before the New York open | Passed both periods; competes with A, B and C, so it adds nothing beside them yet |
+| dropped | | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
+| dropped | | (tried as new Setup C) | Doji pullback on 1-minute Heikin Ashi candles | Failed, even before costs |
+| dropped | | (tried as new Setup C) | Sweep into a zone | Failed |
+| dropped | | (tried as new Setup C) | London breakout | Failed |
+| dropped | | (tried as new Setup C) | Fake move and gap reversal (PO3 + IFVG) | First version failed; an improved one is a lead, not a pass |
+| dropped | | A | Little RZY | Failed |
+| dropped | | B | Sweep and reversal | Too few trades; taken out of the demo bot in rules v7 |
+| dropped | | D | Overnight hold | Failed |
 
 ## Trying to improve A, B, C and D (29 December 2026)
 Rules, choices and exam were saved before each result: `data_tools/improve_four.py`. After costs. Nothing was adopted.
@@ -44,7 +44,7 @@ Rules, choices and exam were saved before each result: `data_tools/improve_four.
 - The older research code gives -34.5R for the same bot, so this is not a program error. Without any costs it made only +41.9R in those years.
 - 2015 and 2016 did the damage. Calmer markets explain only part of it: days after a very calm fortnight (average daily move under 0.8%) lost 32R, but the liveliest days lost 48R too.
 - The rows with fewer setups were calculated AFTER seeing the exam. They are hindsight, not a test. C and D made a profit in 15 of 17 years; B, C and D in 13; all four in 13.
-- **Jason's choice for the demo bot: B, C and D.** Of A and B, B did better beside C and D.
+- **Jason's choice for the demo bot: C and D only, renamed Setup A and Setup B.** B added no profit beside them and made the worst drop larger.
 - All free prices from November 2010 to November 2026 have now been used. A new idea for these setups can only be tested fairly on new prices, such as the demo account.
 
 ## Demo bot, rules v7: does it do what was tested? (29 December 2026)
