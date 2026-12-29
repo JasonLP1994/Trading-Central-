@@ -1,10 +1,10 @@
-"""Find setups on OANDA's Nasdaq CFD and, only after Jason types "yes", trade them on a PRACTICE account.
+"""Find setups on OANDA's Nasdaq CFD and trade them on a PRACTICE account.
 
     python3 -m demo.trader check      connect and look, never trade
-    python3 -m demo.trader run        watch the New York session and ask before every trade
+    python3 -m demo.trader run        watch the New York session and trade in the way Jason picks that day
 
-The fixed rules in bot/ choose the setup, stop, target and size. Jason makes the MACRO check and approves
-each trade. BOOKMAP is always NOT TESTED here: Bookmap shows futures orders, not OANDA's CFD. What Jason
+The fixed rules in bot/ choose the setup, stop, target and size. Each day Jason makes the MACRO check and
+types "auto" to let the bot place that day's demo trades, or anything else to approve each one. BOOKMAP is always NOT TESTED here: Bookmap shows futures orders, not OANDA's CFD. What Jason
 sees on Bookmap is saved as a note, to find out later whether it helps. It never passes or blocks a trade.
 """
 import argparse
@@ -54,6 +54,7 @@ class Trader:
         self.client, self.config = client, config
         self.ask, self.say, self.clock, self.sleep, self.journal = ask, say, clock, sleep, journal
         self.macro, self.done, self.active = {}, None, None
+        self.auto_day = None              # the one day on which Jason typed "auto"
         self.bookmap_contract = None      # the live NQ or MNQ contract on Jason's Bookmap today, if any
         self.digits = None
 
@@ -199,6 +200,10 @@ class Trader:
         self.say(f"  Planned risk {plan['risk']:,.2f} {currency}, reward about {plan['ratio']:.1f} times that.")
         if candidate.setup == "opening_breakout":
             self.say("  The target is set again from the real entry price. The stop does not move.")
+        if self.auto_day == market.days[candidate.index]:
+            self.say("  Automatic today: checking the price again and placing it.")
+            self.note("automatic", signal=sid)
+            return self.send(market, candidate, plan, sid)
         self.say(f"  You have {ANSWER_SECONDS // 60} minutes in total to answer.")
         end = self.clock() + timedelta(seconds=ANSWER_SECONDS)
         self.ask_bookmap(candidate.side, sid, end)
@@ -208,6 +213,9 @@ class Trader:
             self.say("No trade.")
             return
         self.note("approved by Jason", signal=sid)
+        self.send(market, candidate, plan, sid)
+
+    def send(self, market, candidate, plan, sid):
         refused = self.place(market, candidate, plan, sid)
         if refused:
             self.note("not placed", signal=sid, reason=refused)
@@ -361,6 +369,14 @@ class Trader:
             self.say("Please type a current NQ or MNQ contract like MNQH2027, or the word none.")
         self.note("bookmap contract", day=day, contract=self.bookmap_contract)
 
+    def ask_mode(self, day):
+        """Only the exact word turns automatic trading on, and only for this day."""
+        answer = self.ask("Type auto to let the bot place today's demo trades by itself, or ask to approve each one: ", None)
+        self.auto_day = day if (answer or "").strip().lower() == "auto" else None
+        self.note("mode", day=day, mode="automatic" if self.auto_day else "approve each")
+        self.say("AUTOMATIC today, pretend money only. Press Control and C together to stop." if self.auto_day
+                 else "You will approve each trade today.")
+
     def ask_macro(self, day):
         self.say(f"\nMACRO check for {day:%A %d %B}. Only you can make this one.")
         story = (self.ask("Today's market story in your own words (leave empty if you don't understand it): ", None) or "").strip()
@@ -379,7 +395,9 @@ class Trader:
                            "recorded_at": self.clock()}
         self.note("macro", day=day, **self.macro[day])
         if story:
-            self.ask_contract(day)
+            self.ask_mode(day)
+            if self.auto_day != day:
+                self.ask_contract(day)
         self.say("Recorded." if story else "No story, so no trades today. That is a good reason not to trade.")
 
     def run(self):
@@ -414,11 +432,11 @@ def ask_person(question, seconds):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="OANDA PRACTICE account only, with Jason approving each trade")
+    parser = argparse.ArgumentParser(description="OANDA PRACTICE account only")
     parser.add_argument("command", choices=["check", "run"])
     args = parser.parse_args(argv)
     if not sys.stdin.isatty():
-        parser.exit(2, "STOPPED: run this yourself in Terminal. A person has to approve each trade.\n")
+        parser.exit(2, "STOPPED: run this yourself in Terminal. A person has to answer its questions each day.\n")
     trader = None
     try:
         config = load_config()

@@ -7,7 +7,7 @@ Read before working: `STRATEGY.md` (rules), `RISK_MANAGEMENT.md` (limits), `RESE
 
 ## Safety (always wins)
 - **Paper trading only.** Never connect a real-money account, or ask for real-money brokerage credentials.
-- One broker connection is allowed, by Jason's choice (rules v3): `demo/`, to OANDA's **practice** address only, with Jason typing `yes` for each trade. Never add a real-money address, a way to skip that `yes`, or another broker. Claude never runs it, answers its questions, or asks for its key in chat.
+- One broker connection is allowed, by Jason's choice (rules v3): `demo/`, to OANDA's **practice** address only, with Jason typing `yes` for each trade, or `auto` for that one day (his choice, rules v6). Never add a real-money address, a way to start without his daily answers, automatic mode as the default, or another broker. Claude never runs it, answers its questions, or asks for its key in chat.
 - Never expose API keys. Secrets go in environment variables or the ignored `.env`.
 - Use authorised data sources only. Do not spend money or start a paid plan or trial without Jason's explicit approval.
 - Stop when data is missing, stale or inconsistent. Never fill a gap with a guess.

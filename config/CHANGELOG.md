@@ -9,3 +9,5 @@
 - **v4** (2026-12-29): Jason asked (29 Dec 2026): the OANDA demo bot also asks what Bookmap shows and saves it as a note. It never passes, blocks or places a trade; strategy and limits are unchanged
 
 - **v5** (2026-12-29): Jason asked (29 Dec 2026): the OANDA demo bot also offers Setup C, the opening range breakout, with the rules tested in data_tools/setup_c_test.py. Its past profit was tiny and unproven. Demo only: futures backtests and paper trading do not use it. Setup B, the risk limits and Jason's yes for every trade are unchanged
+
+- **v6** (2026-12-29): Jason asked (29 Dec 2026): the OANDA demo bot may place its trades by itself on days when he types auto. Any other answer keeps his yes for each trade. Practice account only; setups, stops, targets, risk limits, news block and daily market story are unchanged

@@ -74,7 +74,7 @@ bash data_tools/get_oanda_prices.sh
 python3 -m data_tools.oanda_backtest --data data/YOUR-FILE.zip
 ```
 
-## Demo bot: OANDA practice account, you approve each trade
+## Demo bot: OANDA practice account
 Run it yourself in Terminal on your Mac. It connects only to OANDA's practice address. Paste the demo key only when it asks; it is hidden and never saved.
 
 First connect and look, without trading:
@@ -89,11 +89,15 @@ Then watch the New York session:
 python3 -m demo.trader run
 ```
 
-It asks for your market story and news times, waits for Setup B or Setup C (the opening range breakout), shows the checks and plan, and places the trade only if you type `yes` within 4 minutes. It then checks everything again at the current price. OANDA holds the stop and target. The bot closes the trade 5 minutes before the New York close, **but only while it is running**, so keep the Mac on.
+Each day it asks for your market story and news times, then how to trade:
+- **`auto`**: the bot places that day's trades by itself when a setup passes every check.
+- **anything else**: it shows each plan and places the trade only if you type `yes` within 4 minutes.
+
+It waits for Setup B or Setup C (the opening range breakout). Before every order it checks everything again at the current price. OANDA holds the stop and target. The bot closes the trade 5 minutes before the New York close, **but only while it is running**, so keep the Mac on.
 
 Watch it in Terminal, in the OANDA app or website (switched to the demo account), or in `data/demo-journal.jsonl`.
 
-If you have **live** NQ or MNQ data on Bookmap, it also asks who made the big bubbles and what price did next. Your answer is saved as a note, to see later whether it helps. It never passes or blocks a trade.
+If you have **live** NQ or MNQ data on Bookmap, it also asks, when you approve each trade, who made the big bubbles and what price did next. Your answer is saved as a note, to see later whether it helps. It never passes or blocks a trade.
 
 Bookmap shows futures orders, not OANDA's CFD, so BOOKMAP is always NOT TESTED here. Judge these results separately from futures results.
 

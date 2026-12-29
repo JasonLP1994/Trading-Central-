@@ -129,7 +129,7 @@ class World:
 
 
 class DemoTests(unittest.TestCase):
-    def start(self, case=LONG, approve="yes", news="none", story="Calm day", bookmap=("none",)):
+    def start(self, case=LONG, approve="yes", news="none", story="Calm day", bookmap=("none",), mode="ask"):
         seed, self.side, signal = case
         w = self.w = World(prices(seed), signal + timedelta(seconds=5))
         server = HTTPServer(("127.0.0.1", 0), Pretend)
@@ -146,6 +146,8 @@ class DemoTests(unittest.TestCase):
         replies = iter(bookmap)
 
         def ask(question, seconds):
+            if "Type auto" in question:
+                return mode
             if "Bookmap" in question:
                 return next(replies)
             return story if "story" in question else news if "news" in question else approve() if callable(approve) else approve
@@ -183,7 +185,7 @@ class DemoTests(unittest.TestCase):
             self.assertGreaterEqual((target - entry) * sign, 2 * (entry - stop) * sign)
             self.assertLessEqual(abs(units) * abs(entry - stop) * 0.8, 50_000 * CONFIG["risk"]["risk_per_trade"])
             self.assertEqual((order["type"], order["timeInForce"], order["positionFill"]), ("MARKET", "FOK", "OPEN_ONLY"))
-            self.assertEqual(self.events(), ["macro", "bookmap contract", "setup", "bookmap",
+            self.assertEqual(self.events(), ["macro", "mode", "bookmap contract", "setup", "bookmap",
                                              "approved by Jason", "order", "opened"])
             self.w.now += timedelta(minutes=10)
             bot.step()
@@ -276,6 +278,46 @@ class DemoTests(unittest.TestCase):
         bot.step()
         self.assertEqual((len(asked), self.w.orders, self.events()[-1]), (2, [], "not approved"))
         self.assertLess(asked[1], 100)
+
+    def test_automatic_places_the_same_order_without_asking(self):
+        for case in (LONG, SHORT, BREAK_LONG, BREAK_SHORT):
+            self.go(self.start(case))
+            asked, = self.w.orders
+            bot = self.start(case, mode=" Auto ", approve=lambda: self.fail("asked"), bookmap=())
+            self.go(bot)
+            self.assertEqual(self.w.orders, [asked])
+            self.assertEqual(self.events(), ["macro", "mode", "setup", "automatic", "order", "opened"])
+            self.w.now += timedelta(minutes=10)
+            bot.step()
+            self.assertEqual(len(self.w.orders), 1)
+
+    def test_only_the_exact_word_turns_automatic_on_and_only_for_that_day(self):
+        for mode in (None, "", "yes", "ask", "automatic", "autopilot", "cd ~ && auto"):
+            self.go(self.start(mode=mode, approve="no"))
+            self.assertEqual((self.w.orders, self.events()[-1]), ([], "not approved"))
+        bot = self.start(mode="auto", approve="no")
+        bot.step()
+        bot.auto_day -= timedelta(days=1)                  # yesterday's choice does not count today
+        bot.step()
+        self.assertEqual((self.w.orders, self.events()[-1]), ([], "not approved"))
+
+    def test_automatic_keeps_every_safety_check(self):
+        self.go(self.start(mode="auto", story=""))
+        self.assertEqual(self.w.orders, [])
+        self.go(self.start(mode="auto", news="16:05"))
+        self.assertEqual(self.w.orders, [])
+        bot = self.start(mode="auto")
+        self.lost_today()
+        self.go(bot)
+        self.assertEqual(self.w.orders, [])
+        bot = self.start(mode="auto")
+        self.w.trades.append({"id": "9", "instrument": NAME, "state": "OPEN", "openTime": "0"})
+        self.go(bot)
+        self.assertEqual(self.w.orders, [])
+        bot = self.start(mode="auto")
+        self.w.lose_stop = True
+        self.assertRaisesRegex(SafetyError, "without its stop", self.go, bot)
+        self.assertEqual(self.w.trades[0]["state"], "CLOSED")
 
     def test_macro_check_blocks(self):
         self.go(self.start(story=""))

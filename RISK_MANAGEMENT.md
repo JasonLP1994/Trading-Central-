@@ -39,7 +39,7 @@ A gap can still lose more than 1R.
 The same limits apply, with the demo account's own balance and currency. One "contract" is 2 CFD units ($2 a point, like MNQ). Costs use the live spread. The daily count and loss include every trade in that demo account. Outside this bot's control: if the Mac sleeps, crashes or loses internet, OANDA still holds the stop and target, but the end-of-session close will not happen.
 
 ## The safety locks
-1. `mode` accepts only `paper`. The only broker code is `demo/`, which knows OANDA's practice address and no other, and needs Jason's typed `yes` for each trade.
+1. `mode` accepts only `paper`. The only broker code is `demo/`, which knows OANDA's practice address and no other, and needs Jason's typed `yes` for each trade, or his typed `auto` for that one day. The risk limits, news block and market story apply either way.
 2. A changed rule, limit or fill stops the system until it is approved and logged in `config/CHANGELOG.md`.
 3. Market story and Bookmap records are written once and time-stamped, and a trade can only start after them.
 4. Finished paper trades are never rewritten.
