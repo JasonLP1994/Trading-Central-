@@ -43,7 +43,7 @@ from data_tools.setup_a_test import summary
 SIZE, LEVEL, DAYS = 60, 15000, 20
 VERSIONS = list(product(("break", "close"), ("day", "candle 3"), ("none", "bias", "sweep"), (0, 0.5)))
 START = VERSIONS[0]
-CHOSEN = None                                                                   # filled in after stage 1, before stage 2
+CHOSEN = ("close", "candle 3", "sweep", 0)                                      # written down after stage 1, before stage 2
 
 HOLIDAYS = """2010-11-25 2010-12-24
 2011-01-17 2011-02-21 2011-04-22 2011-05-30 2011-07-04 2011-09-05 2011-11-24 2011-12-26
