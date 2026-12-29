@@ -210,6 +210,8 @@ Main test, daily candles not used before: S&P 500 from 1962 and Nasdaq Composite
 - A 2:1 minimum was no better on any prices.
 - **This was the second run.** The first was started before its rules were committed (28b36b0), and a faulty trend count let through 156 shorts and 5 longs. It also failed (-29.7R). Only that count was corrected, in b886252, before this run.
 - Every trade agreed with the raw candles. Daily prices came from Yahoo Finance. The two indices often move together, early S&P opening prices mostly repeat the previous close, and daily holding costs and dividends are left out.
+- **Drawing faults found afterwards, by looking at the charts:** in 155 of the 595 daily trades the 30-candle limit cut the pattern short. In 139 the line did not start at a turning point, and in 25 the measured candle was not the furthest one (9 had both). The 440 without either fault made -6.1R, and -50.6R without their best 5, so the faults do not explain the failure. This is a split of the same run, not a new test.
+- **Why it lost, also seen afterwards:** the typical target was 4 times as far as the stop. 96 of 595 trades reached it, 188 hit the stop and 311 left after a close through the line. Ignoring the line exit, 148 would have reached the target before the stop. That is a clue only, and would need new prices to test.
 - Not tested: the trader's eye, news, a longer-chart trend check, or buying a crash low at a falling pattern's target.
 
 **Decision:** not added to the bot.
