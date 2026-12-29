@@ -11,7 +11,8 @@ The names changed twice that day. **This table is the final one.** The sections 
 | **Setup B** | D | (CRT) | Candle range theory, improved: 1-hour candles, quiet days, liquidity sweep, out after candle 3 | Passed on practice prices, and narrowly on unseen 2010 to 2017 prices; in the demo bot from rules v7 |
 | dropped | A | C | Opening range breakout with the 1-hour trend | Passed on 2018 to 2026, but **lost on 2010 to 2017** |
 | dropped | B | E | Opening range gap or retest, 5-minute candles | Passed on 2018 to 2026, but **lost on 2010 to 2017** |
-| candidate for C | | (DAX London) | DAX: breakout of the range before the London open, with the daily trend | Passed on 2018 to 2023 and 2024 to 2026, but its prices miss 2021, 2022 and most of 2018 and 2023; not in the bot |
+| **Setup C** | | (RSI 2) | S&P 500, daily: buy after RSI(2) closes below 30, sell after it closes above 70, stop 3 average days | Passed on 2004 to 2017 and on 2018 to 2026; not in the demo bot yet |
+| candidate for D | | (DAX London) | DAX: breakout of the range before the London open, with the daily trend | Passed on 2018 to 2023 and 2024 to 2026, but its prices miss 2021, 2022 and most of 2018 and 2023; not in the bot |
 | lead | | (Nasdaq range) | Nasdaq: breakout of the 6 hours before the New York open | Passed both periods; competes with A, B and C, so it adds nothing beside them yet |
 | dropped | | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
 | dropped | | (tried as new Setup C) | Doji pullback on 1-minute Heikin Ashi candles | Failed, even before costs |
@@ -21,6 +22,22 @@ The names changed twice that day. **This table is the final one.** The sections 
 | dropped | | A | Little RZY | Failed |
 | dropped | | B | Sweep and reversal | Too few trades; taken out of the demo bot in rules v7 |
 | dropped | | D | Overnight hold | Failed |
+
+## Setup C: RSI(2) mean reversion (29 December 2026)
+From a transcript Jason sent. The article behind it (easylanguagemastery.com) could not be opened from here, so its exact rules are not checked. Rules, versions and marks were saved before the only run: `data_tools/rsi_two.py`. Daily SPY prices, after costs and an ASSUMED nightly charge of the US bill rate plus 2.5%.
+
+- **The claim, 2004 to 2017:** 283 trades, 74.9% winners, profit factor 1.84. **Here:** 328 trades, 75.0%, 1.93 (SPY with dividends). On E-mini prices from Yahoo: 321 trades, 74%, 1.75. The number of trades differs; the reason is not known.
+
+| With the stop, after costs | Trades | Winners | Profit | Without best 5 | Worst drop |
+|---|---|---|---|---|---|
+| 1994 to 2003 (information) | 262 | 68% | +10.3R | +5.1R | 6.7R |
+| 2004 to 2017 | 372 | 72% | +29.6R | +23.8R | 4.0R |
+| 2018 to 2026, after the published test | 234 | 71% | +14.2R | +8.5R | 4.1R |
+
+- **Passed all marks in both periods.** None of the 23 other versions did better on 2004 to 2017 among those with a stop, so the main version stays.
+- Calculated again with separate code: identical. With three times the fill cost: +24.8R and +11.4R.
+- **Warnings.** It only buys, so part of the profit is the market going up. Checked AFTER the result: buying on random days with the same stop and holding times beat it in 11% of 400 tries on 2018 to 2026. 2018 lost 3.8R. It makes about 1.6R a year since 2018. The stop costs profit (no stop: +15.6R) and a gap can lose more than 1R.
+- It holds about 4 days, so trades stay open overnight and at weekends. The demo bot closes everything before the close today.
 
 ## Trying to improve A, B, C and D (29 December 2026)
 Rules, choices and exam were saved before each result: `data_tools/improve_four.py`. After costs. Nothing was adopted.
