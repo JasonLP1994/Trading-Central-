@@ -3,6 +3,7 @@
 #
 #     bash ~/Downloads/get_oanda_prices.sh          2024 up to yesterday
 #     bash ~/Downloads/get_oanda_prices.sh older    2018 to 2023, for checking setups on unseen prices
+#     bash ~/Downloads/get_oanda_prices.sh minute   2024 up to yesterday in 1-minute candles (a longer download)
 #
 # It can only read prices, and only from OANDA's practice address. It cannot place a trade.
 # Your key is typed in hidden, kept in memory only while this runs, and never saved or shown.
@@ -14,11 +15,12 @@ START=1704153600                       # 2 January 2024, the first day in our ho
 STEP=$((17 * 86400))                   # 17 days of 5-minute bars stays under OANDA's 5,000 limit
 NOW=$(date +%s)
 END=$((NOW - NOW % 86400))             # up to midnight (UTC) at the start of today
-LABEL=""
+LABEL=""; SIZE=M5
 case "${1:-}" in
   "") ;;
   older) START=1514851200; END=1704067200; LABEL="older-" ;;     # 2 January 2018 to the end of 2023
-  *) echo "STOPPED: use no extra word, or the word: older"; exit 1 ;;
+  minute) SIZE=M1; STEP=$((3 * 86400)); LABEL="1min-" ;;          # 3 days of 1-minute bars is 4,320
+  *) echo "STOPPED: use no extra word, or one of these: older, minute"; exit 1 ;;
 esac
 
 stop() { echo; echo "STOPPED: $1"; [ -n "${WORK:-}" ] && rm -rf "$WORK"; exit 1; }
@@ -41,7 +43,7 @@ while [ "$FROM" -lt "$END" ]; do
   CODE=$(printf 'header = "Authorization: Bearer %s"\n' "$KEY" | curl -q -sS -K - \
     --proto '=https' --max-time 90 --retry 3 -o "$FILE" -w '%{http_code}' \
     -H "Accept-Datetime-Format: UNIX" \
-    "$ADDRESS?price=MBA&granularity=M5&from=$FROM&to=$TO") || stop "could not reach OANDA. Check your internet and try again."
+    "$ADDRESS?price=MBA&granularity=$SIZE&from=$FROM&to=$TO") || stop "could not reach OANDA. Check your internet and try again."
   case "$CODE" in
     200) grep -q '"candles"' "$FILE" || stop "OANDA's answer was not price data." ;;
     401|403) stop "OANDA did not accept this key. Make a new one in your DEMO account and try again." ;;

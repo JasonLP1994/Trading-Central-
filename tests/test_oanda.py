@@ -34,7 +34,7 @@ class PretendOanda(BaseHTTPRequestHandler):
     def do_GET(self):
         self.server.calls.append((self.path, dict(self.headers)))
         start = int(parse_qs(urlparse(self.path).query)["from"][0])
-        body = json.dumps({"instrument": oanda.NAME, "granularity": "M5",
+        body = json.dumps({"instrument": oanda.NAME, "granularity": parse_qs(urlparse(self.path).query)["granularity"][0],
                            "candles": [candle(start, 100, 101, 99, 100)]}).encode()
         self.send_response(self.server.code)
         self.send_header("Content-Length", str(len(body)))
@@ -98,6 +98,29 @@ class OandaTests(unittest.TestCase):
         self.assertEqual(refused.returncode, 1)
         self.assertIn("did not accept", refused.stdout)
         self.assertEqual([p.name for p in self.folder.glob("oanda.*")], [])
+
+    @unittest.skipUnless(all(map(shutil.which, ("bash", "curl", "zip"))), "needs bash, curl and zip")
+    def test_script_downloads_one_minute_prices(self):
+        server = HTTPServer(("127.0.0.1", 0), PretendOanda)
+        server.calls, server.code = [], 200
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        copy, first = self.folder / "script.sh", int(time.time()) // 86400 * 86400 - 10 * 86400
+        text = SCRIPT.read_text().replace("https://api-fxpractice.oanda.com", f"http://127.0.0.1:{server.server_port}")
+        self.assertIn("START=1704153600 ", text)
+        copy.write_text(text.replace("=https", "=http").replace("START=1704153600 ", f"START={first} "))
+        env = {"PATH": os.environ["PATH"], "HOME": str(self.folder), "TMPDIR": str(self.folder), "NO_PROXY": "127.0.0.1"}
+        done = subprocess.run(["bash", str(copy), "minute"], input=KEY + "\n", env=env, text=True, capture_output=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        asked = [parse_qs(urlparse(p).query) for p, _ in server.calls]
+        self.assertEqual({q["granularity"][0] for q in asked}, {"M1"})
+        edges = [(int(q["from"][0]), int(q["to"][0])) for q in asked]
+        self.assertEqual((edges[0][0], edges[-1][1], len(edges)), (first, first + 10 * 86400, 4))
+        self.assertTrue(all((b - a) / 60 <= 5000 for a, b in edges))
+        self.assertTrue(all(a[1] == b[0] for a, b in zip(edges, edges[1:])))
+        result, = self.folder.glob("oanda-nas100-1min-*.zip")
+        self.assertRaisesRegex(SafetyError, "not 5-minute", oanda.read, result)     # never mixed up with 5-minute prices
 
     def test_bad_prices_are_refused(self):
         t = 1767623400
