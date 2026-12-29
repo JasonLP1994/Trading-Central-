@@ -215,3 +215,20 @@ Main test, daily candles not used before: S&P 500 from 1962 and Nasdaq Composite
 - Not tested: the trader's eye, news, a longer-chart trend check, or buying a crash low at a falling pattern's target.
 
 **Decision:** not added to the bot.
+
+## Setup D, overnight hold: failed (29 December 2026)
+Rules and marks: `data_tools/setup_d_test.py`, committed in e02ef21 before the single run. Buy at the New York close, Monday to Thursday, and sell at the next New York open. OANDA CFD, not futures; MACRO and BOOKMAP not tested.
+
+| Prices | Trades | Winners | Average R | 95% range | Total R | Without best 5 | Before costs |
+|---|---|---|---|---|---|---|---|
+| **OANDA, 2024 to 2026** | 572 | 304 | 0.001 | -0.036 to 0.037 | 0.8 | -5.7 | 11.6 |
+| QQQ, daily, from March 1999 | 5464 | 2863 | 0.010 | -0.002 to 0.021 | 51.9 | 40.8 | 201.5 |
+
+- **Failed one of five marks:** no profit without the best 5 trades. It passed the other four: number of trades, profit after costs, 2 of 3 years (2024 6.5R, 2025 1.0R, 2026 -6.6R) and QQQ.
+- **Costs took 10.8R of the 11.6R.** The overnight charge is an estimate (7% a year), not OANDA's published rate for each night.
+- OANDA's worst drop was 10.8R. 30 trades hit the stop, and two nights were skipped for missing prices.
+- On QQQ, 18.1R of the 51.9R came from March to December 1999. A stop overnight cannot be seen in daily prices, so its trades ran to the open (worst -4.0R). Costs there are estimates, and dividends are left out.
+- Both ranges include zero, so neither shows a reliable profit.
+- Every OANDA trade agreed with the raw candles.
+
+**Decision:** not added to the bot. Leaving out weak years, days or costs now would be choosing after seeing the answer.
