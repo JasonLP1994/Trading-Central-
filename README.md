@@ -85,7 +85,13 @@ First connect and look, without trading:
 python3 -m demo.trader check
 ```
 
-Then watch the New York session:
+Then watch the New York session on the bot's own screen. **Double-click `Start Trading Bot.command`** in the project folder, or type:
+
+```bash
+caffeinate -i python3 -m demo.trader screen
+```
+
+Paste the key in Terminal, then your browser opens a page with a status light, both markets, open trades, the next look of each setup and past results. Its questions become buttons there. Leave the Terminal window open: the bot runs in it. The page works only on that Mac, needs the private link, and never receives the OANDA key. To do everything in Terminal instead:
 
 ```bash
 python3 -m demo.trader run

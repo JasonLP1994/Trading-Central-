@@ -13,7 +13,7 @@ RULE_FILES = ("config/system.json", "config/calendar.json", "bot/config.py", "bo
               "bot/futures_data.py", "bot/market_data.py", "bot/market.py", "bot/setups.py",
               "bot/order_flow.py", "bot/checklist.py", "bot/futures_broker.py",
               "backtesting/futures.py", "data_tools/oanda_backtest.py",
-              "demo/oanda_client.py", "demo/setups.py", "demo/trader.py")
+              "demo/oanda_client.py", "demo/screen.html", "demo/screen.py", "demo/setups.py", "demo/trader.py")
 
 
 class SafetyError(RuntimeError):

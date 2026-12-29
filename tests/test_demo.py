@@ -213,7 +213,8 @@ class DemoTests(unittest.TestCase):
     def test_only_the_practice_address_exists(self):
         self.assertEqual(oanda_client.PRACTICE, "https://api-fxpractice.oanda.com")
         code = "".join(p.read_text() for p in (ROOT / "demo").glob("*.py"))
-        self.assertEqual(set(re.findall(r"https?://[\w.-]+", code)), {"https://api-fxpractice.oanda.com"})
+        self.assertEqual(set(re.findall(r"https?://[\w.-]+", code)),
+                         {"https://api-fxpractice.oanda.com", "http://127.0.0.1"})          # the second is the bot's own screen
         self.assertNotIn("fxtrade", code)
         self.assertNotIn("environ", code)
         self.assertLessEqual({"demo/oanda_client.py", "demo/trader.py"}, set(RULE_FILES))

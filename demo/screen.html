@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading Lab: demo bot</title>
+<style>
+:root { color-scheme: light; --page:#f4f5f7; --card:#fff; --ink:#191919; --soft:#5f6368; --line:#dfe2e6; --blue:#257de0;
+  --good:#0a7a2c; --warn:#8a5300; --bad:#c22f30; --goodbg:#e3f5e8; --warnbg:#fff1d6; --badbg:#fde6e6; --bluebg:#e6f1fd; }
+@media (prefers-color-scheme: dark) { :root { color-scheme: dark; --page:#101113; --card:#191919; --ink:#efefef; --soft:#a4a7ab;
+  --line:#33363a; --blue:#338ced; --good:#5fd07f; --warn:#f0b54a; --bad:#f58a8a; --goodbg:#143021; --warnbg:#362a10; --badbg:#3b1a1a; --bluebg:#142a42; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--page); color:var(--ink); font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+main { max-width:1160px; margin:0 auto; padding:20px; display:grid; gap:16px; }
+header { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+h1 { font-size:20px; margin:0; } h2 { font-size:16px; margin:0 0 10px; }
+.push { margin-left:auto; } .soft { color:var(--soft); } .small { font-size:14px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; min-width:0; }
+.badge { font-size:13px; border:1px solid var(--line); border-radius:99px; padding:3px 10px; color:var(--soft); }
+#status { display:flex; gap:14px; align-items:center; }
+#status b { font-size:20px; display:block; }
+#light { width:18px; height:18px; border-radius:50%; background:currentColor; flex:none; }
+.working { background:var(--goodbg); } .working #light, .up { color:var(--good); }
+.question, .late, .starting, .trouble { background:var(--warnbg); } :is(.question,.late,.starting,.trouble) #light { color:var(--warn); }
+.stopped { background:var(--badbg); } .stopped #light, .down { color:var(--bad); }
+.working #light { animation:beat 2s infinite; } @keyframes beat { 50% { opacity:.35; } }
+@media (prefers-reduced-motion: reduce) { .working #light { animation:none; } }
+#ask { border:2px solid var(--blue); background:var(--bluebg); }
+#ask h2 { font-size:19px; } #ask p { margin:0 0 12px; }
+textarea, input { width:100%; font:inherit; color:inherit; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:12px; }
+button { font:inherit; font-weight:600; border:1px solid var(--line); border-radius:8px; padding:10px 16px; background:var(--card); color:var(--ink); cursor:pointer; }
+button.main { background:#1b64be; border-color:#1b64be; color:#fff; } button:disabled { opacity:.5; }
+:is(button,input,textarea,svg):focus-visible { outline:3px solid var(--blue); outline-offset:2px; }
+.row { display:flex; flex-wrap:wrap; gap:10px; }
+.grid { display:grid; gap:16px; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); }
+.stats { grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); }
+.stat b { display:block; font-size:24px; }
+pre { font:inherit; font-size:15px; white-space:pre-wrap; margin:0 0 14px; }
+svg { display:block; width:100%; height:auto; touch-action:pan-y; } svg text { fill:var(--soft); font-size:12px; }
+.tip { min-height:22px; font-size:14px; color:var(--soft); } .tip b { color:var(--ink); }
+.scroll { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:15px; }
+th, td { text-align:left; padding:7px 10px 7px 0; border-top:1px solid var(--line); white-space:nowrap; } thead th { border:0; color:var(--soft); font-weight:500; }
+.n { text-align:right; font-variant-numeric:tabular-nums; } td:last-child, th:last-child { padding-right:0; }
+dl { display:grid; grid-template-columns:auto 1fr; gap:4px 16px; margin:0; } dt { color:var(--soft); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+#log { max-height:300px; overflow:auto; margin:0; padding:0; list-style:none; font-size:15px; }
+#log li { display:flex; gap:12px; padding:6px 0; border-top:1px solid var(--line); white-space:pre-wrap; } #log time { color:var(--soft); }
+[hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Trading Lab demo bot</h1><span class="badge">Pretend money only</span><span class="badge" id="who"></span>
+    <button class="push" id="stop">Stop the bot</button>
+  </header>
+  <section class="card starting" id="status" role="status"><span id="light"></span><div><b id="title">Starting</b><span id="detail"></span></div></section>
+  <section class="card" id="ask" hidden aria-live="assertive"></section>
+  <section class="grid stats" id="stats"></section>
+  <section class="card"><h2>What it is watching for</h2><div class="scroll"><table><thead><tr><th>Setup</th><th>Market</th><th>Now</th><th class="n">Trades</th><th class="n">Winners</th><th class="n">Result</th></tr></thead><tbody id="setups"></tbody></table></div>
+    <p class="small soft" style="margin:10px 0 0">R is the amount risked on a trade. Fewer than 100 trades says very little about a setup.</p></section>
+  <section class="grid" id="open"></section>
+  <section class="grid" id="charts"></section>
+  <section class="grid">
+    <div class="card"><h2>What the bot says</h2><ul id="log"></ul></div>
+    <div class="card"><h2>Finished trades</h2><div class="scroll"><table><thead><tr><th>When</th><th>Setup</th><th class="n">Money</th><th class="n">R</th></tr></thead><tbody id="closed"></tbody></table></div></div>
+  </section>
+</main>
+<script>
+"use strict";
+const key = new URLSearchParams(location.search).get("key") || "", $ = id => document.getElementById(id);
+let asked = null, missed = 0, ended = false, last = "", hover = {};
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const num = (x, d = 1) => x == null ? "none" : x.toLocaleString("en-GB", {minimumFractionDigits: d, maximumFractionDigits: d});
+const signed = (x, d = 2) => (x > 0 ? "+" : x < 0 ? "−" : "") + num(Math.abs(x), d);
+const tone = x => x > 0 ? "up" : x < 0 ? "down" : "";
+const send = (path, body) => fetch(path, {method: "POST", headers: {"X-Key": key, "Content-Type": "application/json"}, body: JSON.stringify(body)});
+
+const ASK = {
+  story: {title: "What is today's market story?", help: "Write it in your own words. If you don't understand today's market, choose no trades: that is a good reason not to trade.", box: "textarea", ok: "Save my story", other: [["", "No trades today"]]},
+  news: {title: "Any major US news today?", help: "Type UK times such as 13:30, 19:00. The bot stays out of the market around them.", box: "input", ok: "Save the times", other: [["none", "No major news"]]},
+  mode: {title: "How should it trade today?", help: "This choice is only for today, with pretend money.", other: [["auto", "Automatic: place trades by itself", 1], ["ask", "Ask me before each trade"]]},
+  contract: {title: "Are you watching live Bookmap?", help: "Type the contract, e.g. MNQH2027. Delayed data counts as no.", box: "input", ok: "Save the contract", other: [["none", "No live Bookmap"]]},
+  bubbles: {title: "Bookmap: who made the big bubbles?", other: [["buyers", "Buyers"], ["sellers", "Sellers"], ["none", "None"], ["skip", "Skip"]]},
+  response: {title: "Bookmap: what did price do next?", other: [["up", "Up"], ["down", "Down"], ["flat", "Flat"], ["skip", "Skip"]]},
+  trade: {title: "Place this demo trade?", other: [["yes", "Yes, place it", 1], ["no", "No trade"]]},
+  close: {title: "A Nasdaq demo trade is still open. Close it now?", help: "If you leave it open, OANDA holds its stop, but nothing else will close it on time.", other: [["yes", "Yes, close it", 1], ["no", "Leave it open"]]},
+  text: {title: "The bot has a question", box: "input", ok: "Send", other: []}};
+
+function ask(q) {
+  const box = $("ask");
+  if (!q) { asked = null; box.hidden = true; return; }
+  if (asked !== q.id) {
+    asked = q.id;
+    const a = ASK[q.kind] || ASK.text, buttons = el("div", null, "row");
+    box.replaceChildren(el("h2", a.title));
+    if (a.help || q.kind === "text") box.append(el("p", a.help || q.text));
+    if (["trade", "bubbles", "response"].includes(q.kind)) box.append(el("pre", q.offer.join("\n").replaceAll("=== ", "").replaceAll(" ===", "").replace(/ {2,}/g, "  ")));
+    const answer = async text => {
+      box.querySelectorAll("button").forEach(b => b.disabled = true);
+      try { const r = await send("/api/answer", {id: q.id, answer: text}); if (!r.ok) throw 0; }
+      catch { box.append(el("p", "That answer did not arrive. The question may have run out of time.")); }
+    };
+    let field;
+    if (a.box) {
+      field = el(a.box); field.setAttribute("aria-label", a.title); if (a.box === "textarea") field.rows = 3;
+      const ok = el("button", a.ok, "main"), go = () => field.value.trim() ? answer(field.value) : field.focus();
+      ok.onclick = go; if (a.box === "input") field.onkeydown = e => { if (e.key === "Enter") go(); };
+      box.append(field); buttons.append(ok);
+    }
+    for (const [value, label, main] of a.other) { const b = el("button", label, main ? "main" : ""); b.onclick = () => answer(value); buttons.append(b); }
+    box.append(buttons);
+    const left = el("p", "", "small"); left.id = "left"; left.style.margin = "12px 0 0"; box.append(left);
+    box.hidden = false; if (field) field.focus(); box.scrollIntoView({block: "nearest"});
+  }
+  $("left").textContent = q.left == null ? "" : `Time left: ${Math.floor(q.left / 60)}:${String(q.left % 60).padStart(2, "0")}. No answer means no trade.`;
+}
+
+function status(s) {
+  const quiet = s.traded === false ? "No market story today, so it places no new trades." : s.mode === "auto" ? "It places today's demo trades by itself." : s.mode === "ask" ? "It asks you before each trade." : "";
+  const words = {working: ["The bot is working", `Last check ${s.age} second${s.age === 1 ? "" : "s"} ago. ${quiet}`], question: ["The bot is waiting for you", "Answer the question below. Until then it does nothing else."],
+    trouble: ["Connection trouble", "OANDA is not answering. It keeps trying, and no trade can start until it answers."],
+    late: ["The bot has gone quiet", `Its last check was ${s.age} seconds ago. Look at the Terminal window.`],
+    starting: ["Starting", "Connecting to OANDA."], stopped: ["The bot has stopped", s.why || ""],
+    off: ["The bot is off", "This page cannot reach it. Start it again with Start Trading Bot."]}[s.status];
+  $("status").className = "card " + (s.status === "off" ? "stopped" : s.status);
+  if ($("title").textContent !== words[0]) $("title").textContent = words[0];
+  $("detail").textContent = words[1];
+  document.title = words[0] + " | Trading Lab";
+  $("stop").hidden = ["off", "stopped"].includes(s.status);
+}
+
+function stat(label, value, cls, note) { const c = el("div", null, "card stat"); c.append(el("span", label, "soft"), el("b", value, cls)); if (note) c.append(el("span", note, "small soft")); return c; }
+function row(...cells) { const r = el("tr"); cells.forEach(([t, c], i) => r.append(el(i ? "td" : "th", t, c))); if (r.firstChild) r.firstChild.scope = "row"; return r; }
+
+function chart(name, m, points, trade) {
+  const card = el("div", null, "card"), W = 540, H = 220, L = 8, R = 72, T = 14, B = 24, ns = "http://www.w3.org/2000/svg";
+  const head = el("h2", `${m.name} today`); card.append(head);
+  if (points.length < 2) { card.append(el("p", m.open ? "No finished candles yet." : "The market is closed.", "soft")); return card; }
+  const ys = points.map(p => p[1]); let lo = Math.min(...ys), hi = Math.max(...ys); const span = (hi - lo) || 1, notes = [];
+  const levels = !trade ? [] : [["Entry", trade.entry], ["Stop", trade.stop], ["Target", trade.target]].filter(([n, v]) => {
+    if (v == null) return false; if (v < lo - 1.5 * span || v > hi + 1.5 * span) { notes.push(`${n} ${num(v)}`); return false; } return true; });
+  levels.forEach(([, v]) => { lo = Math.min(lo, v); hi = Math.max(hi, v); }); const pad = (hi - lo) * .06 || 1; lo -= pad; hi += pad;
+  const x = i => L + i / (points.length - 1) * (W - L - R), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const svg = document.createElementNS(ns, "svg"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("tabindex", "0"); svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", `${m.name}: from ${num(ys[0])} at ${points[0][0]} to ${num(ys.at(-1))} at ${points.at(-1)[0]}. Use the arrow keys to read each price.`);
+  const add = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.append(e); return e; };
+  const marks = [...levels.map(([n, v]) => [n, v]), ["Now", ys.at(-1)]].map(([n, v]) => ({n, v, at: y(v)})).sort((a, b) => a.at - b.at);
+  marks.forEach((k, i) => { k.label = i ? Math.max(k.at, marks[i - 1].label + 27) : k.at; });
+  const over = marks.at(-1).label - (H - B - 8); if (over > 0) for (let i = marks.length - 1, top = H - B - 8; i >= 0; i--) { marks[i].label = Math.min(marks[i].label, top); top = marks[i].label - 27; }
+  for (const k of marks) {
+    if (k.n !== "Now") add("line", {x1: L, x2: W - R, y1: k.at, y2: k.at, stroke: `var(--${k.n === "Stop" ? "bad" : k.n === "Target" ? "good" : "soft"})`, "stroke-width": 1.5, "stroke-dasharray": "5 4"});
+    add("text", {x: W - R + 8, y: k.label}, k.n); const t = add("text", {x: W - R + 8, y: k.label + 13}, num(k.v)); t.style.fill = "var(--ink)";
+  }
+  const step = Math.max(1, Math.floor((points.length - 1) / 4));
+  for (let i = 0; i < points.length; i += step) if (x(i) < W - R - 20) add("text", {x: x(i), y: H - 6, "text-anchor": i ? "middle" : "start"}, points[i][0]);
+  add("line", {x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--line)"});
+  add("polyline", {points: points.map((p, i) => `${x(i)},${y(p[1])}`).join(" "), fill: "none", stroke: "var(--blue)", "stroke-width": 2, "stroke-linejoin": "round"});
+  add("circle", {cx: x(points.length - 1), cy: y(ys.at(-1)), r: 4, fill: "var(--blue)", stroke: "var(--card)", "stroke-width": 2});
+  const hair = add("line", {y1: T, y2: H - B, stroke: "var(--soft)", visibility: "hidden"}), dot = add("circle", {r: 4, fill: "var(--blue)", stroke: "var(--card)", "stroke-width": 2, visibility: "hidden"});
+  const tip = el("div", null, "tip"), rest = notes.length ? `Outside this chart: ${notes.join(", ")}` : "UK time. Point at the line to read a price.";
+  const point = i => { hover[name] = i;
+    for (const e of [hair, dot]) e.setAttribute("visibility", i == null ? "hidden" : "visible");
+    if (i == null) { tip.textContent = rest; return; }
+    i = hover[name] = Math.max(0, Math.min(points.length - 1, i)); hair.setAttribute("x1", x(i)); hair.setAttribute("x2", x(i)); dot.setAttribute("cx", x(i)); dot.setAttribute("cy", y(ys[i]));
+    tip.replaceChildren(el("b", num(ys[i])), ` at ${points[i][0]}`); };
+  svg.onpointermove = e => { const b = svg.getBoundingClientRect(), s = Math.min(b.width / W, b.height / H), px = (e.clientX - b.left - (b.width - W * s) / 2) / s; point(Math.round((px - L) / (W - L - R) * (points.length - 1))); };
+  svg.onpointerleave = svg.onblur = () => point(null);
+  svg.onkeydown = e => { const d = {ArrowLeft: -1, ArrowRight: 1}[e.key]; if (d) { e.preventDefault(); point((hover[name] ?? points.length - 1) + (hover[name] == null ? 0 : d)); } };
+  point(hover[name] ?? null); card.append(svg, tip); return card;
+}
+
+function draw(s) {
+  $("who").textContent = s.account ? `OANDA practice account …${s.account}` : ""; $("who").hidden = !s.account;
+  if (s.balance != null) {
+    const gain = s.open.reduce((a, t) => a + t.gain, 0);
+    $("stats").replaceChildren(stat("Balance", `${num(s.balance, 2)} ${s.currency}`), stat("Finished trades today", signed(s.today), tone(s.today), s.currency),
+      stat("Open trades right now", s.open.length ? signed(gain) : "None open", s.open.length ? tone(gain) : "", s.open.length ? s.currency : ""));
+    $("open").replaceChildren(...s.open.map(t => { const c = el("div", null, "card"), d = el("dl"); c.append(el("h2", `Open: Setup ${t.setup}, ${t.name}`));
+      for (const [k, v, cls] of [["Side", `${t.side} ${num(t.units, t.units % 1 ? 1 : 0)} units`], ["Opened (UK time)", t.since], ["Entry", num(t.entry)], ["Price now", num(s.markets[t.market]?.price)], ["Stop, held by OANDA", num(t.stop)],
+        ["Target", t.target == null ? "None: the bot decides when to close" : num(t.target)], ["Result so far", signed(t.gain) + ` ${s.currency}` + (t.r == null ? "" : ` (${signed(t.r)}R)`), tone(t.gain)]]) d.append(el("dt", k), el("dd", v, cls));
+      c.append(d); return c; })); $("open").hidden = !s.open.length;
+  }
+  if (s.setups) {
+    $("setups").replaceChildren(...s.setups.map(x => row([`${x.letter}: ${x.name}`], [x.market], [x.open ? "Trade open" : x.next], [x.trades, "n"], [x.winners, "n"], [`${signed(x.r, 1)}R`, "n " + tone(x.r)])));
+    $("closed").replaceChildren(...(s.closed.length ? s.closed.map(t => row([t.at], [t.setup], [signed(t.result), "n " + tone(t.result)], [t.r == null ? "unknown" : signed(t.r), "n " + tone(t.r)])) : [row(["No finished trades yet"])]));
+  }
+  if (s.charts && s.markets && !(document.activeElement && document.activeElement.closest("#charts"))) {
+    $("charts").replaceChildren(...Object.keys(s.charts).map(n => chart(n, s.markets[n], [...s.charts[n], ...(s.markets[n].open ? [[s.now, s.markets[n].price]] : [])], s.open.find(t => t.market === n))));
+  }
+  $("log").replaceChildren(...s.log.map(l => { const li = el("li"); li.append(el("time", l.at), el("span", l.text.trim().replace(/ {2,}/g, " "))); return li; }));
+}
+
+async function tick() {
+  if (ended) return;
+  try {
+    const r = await fetch("/api/state", {headers: {"X-Key": key}, cache: "no-store"}); if (!r.ok) throw 0;
+    const s = await r.json(); missed = 0; status(s); ask(s.question); ended = s.status === "stopped";
+    const {age, question, ...rest} = s, now = JSON.stringify(rest); if (now !== last) { last = now; draw(s); }
+  } catch { if (++missed >= 3) { status({status: "off"}); ask(null); } }
+  setTimeout(tick, 2000);
+}
+$("stop").onclick = async () => { if (confirm("Stop the bot? It will not look for trades or close any until you start it again.")) { $("stop").disabled = true; try { await send("/api/stop", {}); } catch {} $("stop").disabled = false; } };
+tick();
+</script>
+</body>
+</html>

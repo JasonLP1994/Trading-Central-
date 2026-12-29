@@ -1,6 +1,7 @@
 """Find setups on OANDA's Nasdaq and S&P 500 CFDs and trade them on a PRACTICE account.
 
     python3 -m demo.trader check      connect and look, never trade
+    python3 -m demo.trader screen     the same as run, but shown and answered on a private page in the browser
     python3 -m demo.trader run        watch the New York session and trade in the way Jason picks that day
     python3 -m demo.trader score      show what each setup has made so far, without connecting
 
@@ -22,6 +23,7 @@ import select
 import subprocess
 import sys
 import time
+import webbrowser
 from datetime import datetime, timedelta, timezone
 
 from bot import order_flow
@@ -30,7 +32,7 @@ from bot.config import ROOT, SafetyError, load_config
 from bot.futures_data import expiry
 from bot.sessions import UK, is_trading_day, trade_date, windows
 from data_tools.oanda_backtest import NAME, add_candles
-from demo import setups
+from demo import screen, setups
 from demo.oanda_client import Client, Unreachable
 
 TAG = "trading-lab"
@@ -629,7 +631,8 @@ class Trader:
                 self.ask_contract(day)
         self.say("Recorded." if story else "No story, so no trades today. That is a good reason not to trade.")
 
-    def run(self):
+    def run(self, after=None):
+        """after(trader, trouble) is called after every step, for the screen."""
         trouble = 0
         while True:
             try:
@@ -639,7 +642,10 @@ class Trader:
                 if trouble in (1, 10):
                     self.say(f"{e}. Trying again; no trade can start until it answers.")
                 wait = 10
-            self.sleep(wait)
+            began = time.monotonic()
+            if after:
+                after(self, trouble > 0)
+            self.sleep(max(0, wait - (time.monotonic() - began)))
 
 
 def read_journal(path):
@@ -688,14 +694,14 @@ def ask_person(question, seconds):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="OANDA PRACTICE account only")
-    parser.add_argument("command", choices=["check", "run", "score"])
+    parser.add_argument("command", choices=["check", "run", "screen", "score"])
     args = parser.parse_args(argv)
     if args.command == "score":
         print("\n".join(score(read_journal(JOURNAL))))
         return
     if not sys.stdin.isatty():
         parser.exit(2, "STOPPED: run this yourself in Terminal. A person has to answer its questions each day.\n")
-    trader = None
+    trader = page = None
     try:
         config = load_config()
         print("OANDA PRACTICE account only. The key is hidden as you paste it, and never saved.")
@@ -711,7 +717,14 @@ def main(argv=None):
         if not 1 <= choice <= len(accounts):
             raise SafetyError("no such account")
         client.account = accounts[choice - 1]
-        trader = Trader(client, config, ask_person)
+        if args.command == "screen":
+            page = screen.Screen()
+            link = screen.show(page)
+            print(f"The bot's screen opens in your browser. If it does not, open this private link:\n{link}\n"
+                  "Leave this Terminal window open: the bot runs in it.")
+            webbrowser.open(link)
+        trader = Trader(client, config, page.ask if page else ask_person, page.say if page else print,
+                        sleep=page.sleep if page else time.sleep)
         trader.connect()
         if args.command == "check":
             print("Everything needed is available. No trade was placed.")
@@ -719,17 +732,28 @@ def main(argv=None):
         if sys.platform == "darwin":        # keep the Mac awake while this runs
             subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
         trader.catch_up()
-        print(f"Watching for Setups {', '.join(setups.ORDER + ('C' if C_NAME in trader.shape else ''))}. Press Control and C together to stop.")
-        trader.run()
+        trader.say(f"Watching for Setups {', '.join(setups.ORDER + ('C' if C_NAME in trader.shape else ''))}. Press Control and C together to stop.")
+        trader.run(page.refresh if page else None)
     except KeyboardInterrupt:
         print("\nStopping.")
-        if trader and args.command == "run":
+        if trader and args.command != "check":
             stop(trader)
+        goodbye(page, "You stopped the bot.")
     except (SafetyError, Unreachable, ValueError, KeyError, TypeError, StopIteration, OSError) as e:
         print(f"\nSTOPPED: {e or type(e).__name__}")
-        if trader and args.command == "run":
+        if page:
+            page.say(f"STOPPED: {e or type(e).__name__}")
+        if trader and args.command != "check":
             stop(trader)
+        goodbye(page, str(e) or type(e).__name__)
         sys.exit(2)
+
+
+def goodbye(page, why):
+    """Let the page show that the bot has ended before this program closes."""
+    if page:
+        page.finish(why)
+        time.sleep(5)
 
 
 def stop(trader):
@@ -738,17 +762,17 @@ def stop(trader):
         ours, *_ = trader.positions()
         long = trader.positions(C_NAME)[0] if C_NAME in trader.shape else None
         if long:
-            print("Setup C's S&P 500 trade stays open, as planned. OANDA holds its stop. Start the bot at the next New York "
+            trader.say("Setup C's S&P 500 trade stays open, as planned. OANDA holds its stop. Start the bot at the next New York "
                   "open, or close the trade yourself in OANDA.")
         if not ours:
-            print("The bot has no open Nasdaq trade.")
-        elif input("A Nasdaq demo trade is still open. Type yes to close it now: ").strip().lower() == "yes":
+            trader.say("The bot has no open Nasdaq trade.")
+        elif (trader.ask("A Nasdaq demo trade is still open. Type yes to close it now: ", None) or "").strip().lower() == "yes":
             trader.client.close(ours["id"])
-            print("Closed.")
+            trader.say("Closed.")
         else:
-            print("Left open. OANDA holds its stop, but nothing else will close it on time. Start the bot again to manage it.")
+            trader.say("Left open. OANDA holds its stop, but nothing else will close it on time. Start the bot again to manage it.")
     except (Exception, KeyboardInterrupt):
-        print("Could not check for an open trade. Please look in OANDA.")
+        trader.say("Could not check for an open trade. Please look in OANDA.")
 
 
 if __name__ == "__main__":
