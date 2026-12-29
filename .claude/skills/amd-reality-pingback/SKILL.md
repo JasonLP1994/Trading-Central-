@@ -9,4 +9,4 @@ The rules are in `STRATEGY.md`; the code is `amd_reversal` in `bot/setups.py`.
 - Say "swept" and "closed back inside". Do not claim anyone manipulated price or that it must return.
 - When explaining one case, list the level, the furthest point, and which of displacement, IFVG and structure shift were present.
 - Judge each filter with `compare` on real data. Look at tuning and unseen results together, and count how many experiments were tried.
-- Settle first: 1-minute or 5-minute entries, the exact stop, and the target choice.
+- Settle first: enter on the return into the gap or at the next open, 1-minute or 5-minute bars, and the target choice.

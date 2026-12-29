@@ -1,35 +1,58 @@
 # Research log
 
-Last updated: 29 December 2026. "Search extract" means a web-search summary of the page, not the page itself.
+Last updated: 29 December 2026.
 
 ## Your sources
 | Source | Opened? | What we have |
 |---|---|---|
-| Bollinger reality, youtu.be/AVVM-FyewLg | No | Nothing verified. A search result links this video to a Marci Silfrain interview, so it may be about Little RZY too |
+| [Little RZY playbook, Marci Silfrain](https://www.chartfanatics.com/strategies/measured-move-trend-strategy) | **Yes** | Written rules |
+| [NQ liquidity sweep playbook, Candace Lau](https://www.chartfanatics.com/strategies/nq-liquidity-sweep-reversal-scalping-strategy) | **Yes** | Written rules |
+| [Bookmap dot filtering](https://bookmap.com/learning-center/getting-started/volume/volume-dots-filtering) | Partly | Page text only; the lesson is a video behind a login |
+| Bollinger reality, youtu.be/AVVM-FyewLg | No | A search result links it to a Marci Silfrain interview |
 | Trading philosophy, youtu.be/tvERE-Beu2U | No | Nothing |
 | Bookmap order flow, youtu.be/3hpEo_n8Ohw | No | Nothing |
 | Candace Lau, youtu.be/-kGVL93XfyE | No | Nothing |
-| [NQ liquidity sweep playbook](https://www.chartfanatics.com/strategies/nq-liquidity-sweep-reversal-scalping-strategy) | No | Search extract |
-| [Little RZY playbook](https://www.chartfanatics.com/strategies/measured-move-trend-strategy) | No | Search extract |
-| [Bookmap dot filtering](https://bookmap.com/learning-center/getting-started/volume/volume-dots-filtering) | No | Search extract |
 
-The sites are blocked in the cloud workspace. **Transcripts pasted or saved by Jason are the best fix for the videos.**
+YouTube is blocked in the cloud workspace. **Transcripts supplied by Jason are the best fix.**
 
-### Little RZY (search extract)
-- A small pullback inside a trend, after a strong first move. Each one gets its own trendline and measured move.
-- Measure vertically from a candle to the trendline. Enter as price rejects the line and the trend resumes.
-- Stop beyond the trendline or recent swing. Target: the same distance projected.
-- The first and second patterns in a trend are said to be strongest.
-- **MISSING:** which points anchor the trendline, which candle is measured, where the projection starts, what counts as rejection, the timeframe, and when a trend is over.
+### Little RZY: what the playbook says
+SOURCE: Chart Fanatics page above, written for swing trading in stocks, futures and crypto.
 
-### NQ liquidity sweep (search extract)
-- Order: higher-timeframe view, premium or discount, liquidity pool, sweep, IFVG/FVG, displacement, entry. Target: the opposite liquidity.
-- The 1-minute chart is described as the main execution chart. **Ours uses 5 minutes, as Jason specified.** This difference needs a decision.
-- **MISSING:** exact stop, session times, displacement size, and confirmation that this page is Candace Lau's method.
+- **Structure:** a strong move, then a pullback. In a down-trend draw a falling line across the pullback's highs; in an up-trend, across its lows. Each structure has its own line.
+- **Measure:** from the structure's lowest low straight up to the line (down-trend), then project that distance below the low. Mirror it for an up-trend.
+- **Entry:** when price rejects the line and moves with the trend again, never during the first strong move.
+- **Stop:** beyond the line or the recent swing. A close beyond the line invalidates the setup.
+- **Bollinger context:** best when early structures form near the upper band in a down-trend, or the lower band in an up-trend. The middle is "normal"; beyond the bands is "out of reality".
+- **Exhaustion:** the first one or two structures are strongest. By the fourth or fifth, expect weakness.
+- The page says higher timeframes are more reliable, and that patterns are easier to see in hindsight.
+- **MISSING:** how strong the first move must be, exactly which highs anchor the line, and what counts as a rejection.
 
-### Bookmap dot filtering (search extract)
-- A slider hides trades below a chosen size. It changes the display, not the data. Dots can also vanish when zooming in.
-- **MISSING:** a sensible minimum size for NQ and for MNQ. These will differ.
+**Our stand-in compared:** the line, measurement, projection and stop follow the page. It does **not** yet require a strong first move, count structures, or use the Bollinger location. Those are the next additions.
+
+### NQ liquidity sweep: what the playbook says
+SOURCE: Chart Fanatics page above.
+
+- **Order:** Daily and 1-hour context, premium or discount, liquidity pool, sweep, IFVG, then displacement with speed.
+- **Entry:** a candle body closes through the opposing gap, then price **returns into the gap** and the trade is taken there. The 1-minute chart is the main one. Learning order suggested: 5-minute, 1-minute, then seconds.
+- **Stop:** beyond the swing or the furthest point of the sweep. Examples given: about 20-25 NQ points in London and 30-40 in New York. These are not fixed rules.
+- **Target:** the next logical liquidity, generally at least 2:1.
+- **Management:** reduce risk behind new structure. Moving to break-even as soon as there is profit is not required.
+- **Session:** built around London, about 02:00-05:00 New York time, and also applied to New York.
+- **Other references:** equal highs and lows, daily and 1-hour gaps, midnight open, the regular-hours gap, and whether ES sweeps too.
+- **MISSING:** a number for displacement or speed. The page says a finished candle's size alone is not enough, so 5-minute bars can only approximate it.
+
+**Our Setup B compared:**
+| Part | Playbook | Ours |
+|---|---|---|
+| Sweep, gap close, stop beyond the sweep, 2:1 | Yes | Same |
+| Entry | Return into the gap | Next bar's open |
+| Chart | 1-minute | 5-minute (Jason's choice) |
+| Bollinger overextension | Not mentioned | Required (Jason's idea) |
+| Higher-timeframe gaps, equal highs/lows | Yes | Not yet |
+
+### Bookmap dot filtering
+SOURCE: the page text. You can filter by trade size, aggressor or both. It changes the display, not the data.
+**MISSING:** a sensible minimum size for NQ and for MNQ. These will differ.
 
 ## Free paper-trading options
 | Option | Finding | Fit |
@@ -45,7 +68,8 @@ The sites are blocked in the cloud workspace. **Transcripts pasted or saved by J
 | [Databento](https://databento.com/docs/quickstart) | Official CME history. $125 free credit for new users, lasting 6 months. History since 2010 | Going over the credit costs money: check the price of each request first. Needs an account and key |
 | [TradingView export](https://www.tradingview.com/support/folders/43000561757-i-want-to-export-download-chart-data/) | CSV of the bars loaded on the chart | Appears to need a paid plan; the exact plan is unconfirmed |
 | [Bookmap free plan](https://bookmap.com/packages) | Futures are delayed. Real-time costs extra for software and exchange fees | Fine for study. Compare using the time on the chart, never the clock |
-| Unofficial price downloads | Not used | Licence unclear |
+| Yahoo Finance and Stooq | Not used | We have not confirmed their terms allow automated futures downloads |
+| [FRED](https://fred.stlouisfed.org/docs/api/fred/) | Not used yet. US economic data for the briefing | Needs a free API key |
 
 **Best next step for real backtests:** Databento's free credit, with a spending check before any download.
 
@@ -55,3 +79,15 @@ The sites are blocked in the cloud workspace. **Transcripts pasted or saved by J
 - 5-minute bars hide the order of prices inside each bar.
 - Old news and Bookmap views cannot be recreated honestly, so backtests leave them out.
 - The 2027 holiday dates are provisional: check [CME](https://www.cmegroup.com/trading-hours) and [NYSE](https://www.nyse.com/publicdocs/nyse/ICE_NYSE_2027_Yearly_Trading_Calendar.pdf).
+
+## Checking the engine for hidden bias
+Random prices have no edge, so results on them should average slightly below zero after costs. On 120 random datasets (29 December 2026):
+
+| Setup | Side | Trades | Average R | Uncertainty (1 standard error) |
+|---|---|---|---|---|
+| Setup B | long | 2,992 | -0.06 | 0.03 |
+| Setup B | short | 2,938 | -0.01 | 0.03 |
+| Stand-in for A | long | 1,586 | -0.03 | 0.05 |
+| Stand-in for A | short | 1,469 | 0.01 | 0.06 |
+
+No sign of the engine peeking ahead. An automated test also checks that decisions stay the same when later bars arrive.

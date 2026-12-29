@@ -26,12 +26,12 @@ Measured on the last 20 finished 15-minute moves. **Efficiency** is the net move
 | UNCLEAR | anything else, or too little data: **no trade** |
 
 ## Setup A: Little RZY trend continuation
-**Status: not implemented.** The exact geometry must be checked against the original material first. See `RESEARCH_LOG.md`.
+**Status: partly built.** The basic geometry matches the written playbook, but parts are missing and it has not been checked against real marked charts. See `RESEARCH_LOG.md`.
 
-For research there is a stand-in, `trend_pullback_proxy`. It needs an IMBALANCE, a line through the last two swing lows of an up-trend, a touch and rejection of that line, and a target that projects the pullback's height beyond the high. Short trades mirror this. It can be backtested but **cannot** pass the checklist in paper trading.
+So the current version is called a stand-in, `trend_pullback_proxy`. It needs an IMBALANCE, a line through the last two swing lows of an up-trend, a touch and rejection of that line, and a target that projects the pullback's height beyond the high. Short trades mirror this. It can be backtested but **cannot** pass the checklist in paper trading.
 
 ## Setup B: AMD reality pingback
-**Status: our own version, coded and awaiting real data.** It is not a verified copy of Candace Lau's method.
+**Status: our own version, coded and awaiting real data.** It follows Candace Lau's playbook on the sweep, IFVG and stop, but differs on the entry, the chart timeframe and the Bollinger rule. See `RESEARCH_LOG.md`.
 
 1. **Accumulation:** a known session level holds liquidity.
 2. **Manipulation:** price trades beyond the level within the last 6 bars and stretches outside the Bollinger Band.
