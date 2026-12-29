@@ -498,4 +498,4 @@ Rules, 24 versions, the way to choose and the exam: `data_tools/crt_improve.py`,
 - The usual win is below 2 times the risk, which is not the playbook's minimum. Jason asked not to be strict on that while looking for setups that work.
 - The 2010 to 2017 prices are now used for Setup D. They are still unseen for A, B and C.
 
-**Decision:** passed its marks; waiting for Jason before it goes into the demo bot.
+**Decision:** on 29 December 2026 Jason chose to add it to the next demo bot update, last in line (B, A, C, D) and with its own score.
