@@ -3,14 +3,14 @@
 Last updated: 29 December 2026.
 
 ## Setup names since 29 December 2026
-Jason dropped three setups and renamed the two that passed. Everything below, the test files and the bot's screens keep the old letters, so old results stay traceable.
+Jason dropped three setups and renamed the two that passed. Everything below and the test files keep the old letters, so old results stay traceable. The bot's screens use the new letters from rules v7.
 
 | Name now | Old letter | Setup | Status |
 |---|---|---|---|
-| **Setup A** | C | Opening range breakout with the 1-hour trend, original rules | Passed, also on 2018 to 2023; in the demo bot as the old Setup C |
-| **Setup B** | E | Opening range gap or retest, 5-minute candles | Passed, also on 2018 to 2023; not in the bot yet |
-| **Setup C** | (noise area) | Intraday momentum out of the noise area, main version | Passed on 2018 to 2023 and on 2024 to 2026; not in the bot yet |
-| **Setup D** | (CRT) | Candle range theory, improved: 1-hour candles, quiet days, liquidity sweep, out after candle 3 | Passed on practice prices, and narrowly on unseen 2010 to 2017 prices; not in the bot yet |
+| **Setup A** | C | Opening range breakout with the 1-hour trend, original rules | Passed, also on 2018 to 2023; in the demo bot from rules v7 |
+| **Setup B** | E | Opening range gap or retest, 5-minute candles | Passed, also on 2018 to 2023; in the demo bot from rules v7 |
+| **Setup C** | (noise area) | Intraday momentum out of the noise area, main version | Passed on 2018 to 2023 and on 2024 to 2026; in the demo bot from rules v7 |
+| **Setup D** | (CRT) | Candle range theory, improved: 1-hour candles, quiet days, liquidity sweep, out after candle 3 | Passed on practice prices, and narrowly on unseen 2010 to 2017 prices; in the demo bot from rules v7 |
 | candidate for E | (DAX London) | DAX: breakout of the range before the London open, with the daily trend | Passed on 2018 to 2023 and 2024 to 2026, but its prices miss 2021, 2022 and most of 2018 and 2023; not in the bot |
 | lead | (Nasdaq range) | Nasdaq: breakout of the 6 hours before the New York open | Passed both periods; competes with A, B and C, so it adds nothing beside them yet |
 | dropped | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
@@ -19,8 +19,15 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 | dropped | (tried as new Setup C) | London breakout | Failed |
 | dropped | (tried as new Setup C) | Fake move and gap reversal (PO3 + IFVG) | First version failed; an improved one is a lead, not a pass |
 | dropped | A | Little RZY | Failed |
-| dropped | B | Sweep and reversal | Too few trades; still on in the demo bot until its next update |
+| dropped | B | Sweep and reversal | Too few trades; taken out of the demo bot in rules v7 |
 | dropped | D | Overnight hold | Failed |
+
+## Demo bot, rules v7: does it do what was tested? (29 December 2026)
+This checks the program, not the setups: no rule was chosen or changed because of a result.
+- **The choice of trades**, 2,086 days from 2018 to 2026, with only the prices known at each moment: Setups A and B gave the same 1,028 and 1,845 entries as the tests. Setups C and D were the same on every day that has 14 whole days of prices close before it (the free prices have a hole in July 2023), except one D entry that came 2 minutes apart.
+- **The whole program** against a pretend OANDA that filled orders minute by minute, 120 random days: 117 days gave exactly the same trades, each within 0.01R. On two days the 0.5% risk limit refused a trade whose stop was too far away. On one day a 1-minute candle was missing and the bot skipped Setup D.
+- Two faults were found and fixed this way: a setup was missed when a trade had closed just before the same candle ended, and sizes went in steps of 2 units.
+- Not tested: OANDA's real server, slippage and delays. The first weeks on the demo account do that.
 
 ## Your sources
 | Source | Opened? | What we have |

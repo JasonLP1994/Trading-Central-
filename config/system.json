@@ -24,10 +24,6 @@
     "trend_pullback_proxy": {
       "enabled": true, "verified_little_rzy_geometry": false,
       "max_pivot_age_bars": 60, "touch_atr": 0.25, "stop_buffer_ticks": 4
-    },
-    "opening_breakout": {
-      "enabled": false, "demo": true, "latest_entry_minutes": 120, "min_stop_atr": 1.0,
-      "stop_buffer_ticks": 4, "reward_to_risk": 2.0
     }
   },
   "risk": {"risk_per_trade": 0.005, "max_daily_loss": 0.02, "max_trades_per_day": 3, "max_contracts": 10,

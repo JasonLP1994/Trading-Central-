@@ -27,8 +27,8 @@ LARGEST = 50_000_000           # bytes in one part; a real one is about 2 MB
 WARNING = "> **OANDA CFD, not futures.** A rough check of the price patterns only."
 
 
-def add_candles(candles, found, spreads):
-    """Check OANDA's finished bars and add them at mid price."""
+def add_candles(candles, found, spreads, seconds=300):
+    """Check OANDA's finished bars of so many seconds and add them at mid price."""
     for c in candles:
         if c["complete"] is not True:
             continue
@@ -37,7 +37,7 @@ def add_candles(candles, found, spreads):
         spread = float(c["ask"]["c"]) - float(c["bid"]["c"])
         # Written so that NaN and infinity fail too.
         if not (0 < l <= min(o, close) <= max(o, close) <= h < 1e7 and 0 <= spread < 1e5
-                and 0 <= int(c["volume"]) and time.timestamp() % 300 == 0):
+                and 0 <= int(c["volume"]) and time.timestamp() % seconds == 0):
             raise SafetyError(f"{time}: impossible price, spread, volume or time")
         bar = Bar(time, o, h, l, close, int(c["volume"]))
         if found.setdefault(time, bar) != bar:

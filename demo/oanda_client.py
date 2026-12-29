@@ -70,10 +70,10 @@ class Client:
             raise SafetyError(f"this account does not offer {name}")
         return found[0]
 
-    def candles(self, name, start):
+    def candles(self, name, start, size="M5"):
         data = self._call("GET", f"instruments/{name}/candles",
-                          {"price": "MBA", "granularity": "M5", "from": int(start.timestamp()), "count": 5000})
-        if (data["instrument"], data["granularity"]) != (name, "M5"):
+                          {"price": "MBA", "granularity": size, "from": int(start.timestamp()), "count": 5000})
+        if (data["instrument"], data["granularity"]) != (name, size):
             raise SafetyError("OANDA sent prices for something else")
         return data["candles"]
 

@@ -25,21 +25,28 @@ Measured on the last 20 finished 15-minute moves. **Efficiency** is the net move
 | TRANSITION | strong movement against the 1-hour trend, or an in-between market losing the trend's momentum |
 | UNCLEAR | anything else, or too little data: **no trade** |
 
-## Setup A: Little RZY trend continuation
+## Playbook: Little RZY trend continuation (old Setup A, not in the demo bot)
 **Status: partly built.** The basic geometry matches the written playbook, but parts are missing and it has not been checked against real marked charts. See `RESEARCH_LOG.md`.
 
 The playbook (page 6) also leaves its detection thresholds as a research task. So the current version is called a stand-in, `trend_pullback_proxy`. It needs an IMBALANCE, a line through the last two swing lows of an up-trend, a touch and rejection of that line, and a target that projects the pullback's height beyond the high. Short trades mirror this. It can be backtested but **cannot** pass the checklist in paper trading.
 
-## Setup C: opening range breakout
-**Status: OANDA demo only, unproven.** Not from the playbook. On three years of OANDA prices it made 0.035R a trade over 364 trades, which could be luck. See `RESEARCH_LOG.md`.
+## The demo bot's setups: A, B, C and D
+**Status: OANDA demo only.** They passed tests on past prices, which is not proof. Results and warnings: `RESEARCH_LOG.md`. Code: `demo/setups.py`, which follows the tested research files exactly. Buys shown; sells are the mirror. New York time.
 
-1. **Range:** the high and low of the first 15 minutes of New York.
-2. **Breakout:** the first 5-minute close beyond the range in the direction of the 1-hour trend, up to 2 hours after the range is set. One a day.
-3. **Stop:** 4 ticks beyond the other side of the range, and at least one average candle away.
-4. **Target:** twice the risk, set from the real entry price. **Exit** before New York closes.
-5. **Demo only:** no trade if price moves more than a quarter of the stop distance while waiting for `yes`. REALITY and BOOKMAP are NOT TESTED for this setup; MACRO still applies.
+| | Entry | Stop | Way out |
+|---|---|---|---|
+| **A** opening range breakout | the day's first 5-minute close above the first 15 minutes, with the 1-hour trend up, by 11:45 | 4 ticks below that range; at least one average candle away | 2 times the risk, or 15:55 |
+| **B** gap or retest | a break of the first 15 minutes that leaves a gap, or comes back to touch the line and closes up, by 11:30; first of the day | 4 ticks below the middle candle or the low since the break; at least half an average candle away | 2 times the risk, or 15:55 |
+| **C** momentum | on a half hour from 10:00 to 15:30, price is further above the open than its 14-day usual move, and above the day's average price | the other side of the usual move | a half-hourly check finds price back inside the usual move or below the day's average, or 15:55 |
+| **D** candle range theory | an hour that sweeps the low of the hour before and every price since 6:30, closes back inside, while the day is still quiet by C's measure; once a day | 4 ticks below that hour's low; at least 20 fill costs away | the high of the hour before, or one hour later |
 
-## Setup B: AMD reality pingback
+- One trade at a time, at most 3 a day for all setups together. If several show up at once: B, A, C, D.
+- The 2:1 minimum belongs to the playbook setups. A and B aim for 2:1, C has no target and D's target is usually less than its risk. Jason accepted this on 29 December 2026.
+- No trade if price moved more than a quarter of the stop distance before the order, or if a setup is seen more than 90 seconds after its candle closed.
+- If C's check cannot be made for 5 minutes, the trade is closed.
+- MACRO still applies to every setup. BOOKMAP is NOT TESTED.
+
+## Playbook: AMD reality pingback (old Setup B, not in the demo bot)
 **Status: coded from Jason's playbook (pages 7 and 8), awaiting real data.**
 
 1. **Accumulation:** a known session level holds liquidity.
