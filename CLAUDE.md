@@ -16,6 +16,9 @@ Read before working: `STRATEGY.md` (rules), `RISK_MANAGEMENT.md` (limits), `RESE
 
 - Databento: show Jason the exact `cost` and get a clear yes for that amount before every `download`. Never raise the $25 cap in `data_tools/databento_history.py` without asking.
 
+## Borrowed review skills
+- `backtest-expert` (stress-test a strategy) and `trading-strategy-auditor` (check a finished backtest) are reviewers only. Use them after `backtesting`. Their house rules and this file win. Source and licence: `.claude/skills/IMPORTED-SKILLS.md`.
+
 ## Changing rules
 - Files listed in `RULE_FILES` (`bot/config.py`) control trades. After any change the system refuses to run until it is approved.
 - Explain the change and its evidence, get Jason's agreement, run `python3 -m bot.main approve-rules --note "why"`, then run the tests before committing. Never approve silently.
