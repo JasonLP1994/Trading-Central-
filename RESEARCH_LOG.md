@@ -2,6 +2,17 @@
 
 Last updated: 29 December 2026.
 
+## Setup names since 29 December 2026
+Jason dropped three setups and renamed the two that passed. Everything below, the test files and the bot's screens keep the old letters, so old results stay traceable.
+
+| Name now | Old letter | Setup | Status |
+|---|---|---|---|
+| **Setup A** | C | Opening range breakout with the 1-hour trend | Passed narrowly; in the demo bot |
+| **Setup B** | E | Opening range gap or retest | Passed on used prices; not in the bot |
+| dropped | A | Little RZY | Failed |
+| dropped | B | Sweep and reversal | Too few trades; still on in the demo bot until its next update |
+| dropped | D | Overnight hold | Failed |
+
 ## Your sources
 | Source | Opened? | What we have |
 |---|---|---|
