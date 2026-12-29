@@ -68,7 +68,7 @@ OANDA's Nasdaq product is a CFD, **not the NQ/MNQ future**, so this is only a ro
 bash data_tools/get_oanda_prices.sh
 ```
 
-Add the word `minute` at the end for 1-minute candles. Add the word `older` for 2018 to 2023, then check Setups A and B on them with `python3 -m data_tools.older_test --data <the zip>`.
+Add the word `minute` at the end for 1-minute candles. Add the word `older` for 2018 to 2023, then check Setups A and B on them with `python3 -m data_tools.older_test --data <the zip>`. That check was run on 29 December 2026 with free prices from histdata.com, so the older download is not needed.
 
 2. Put the zip in `data/`, then test it:
 

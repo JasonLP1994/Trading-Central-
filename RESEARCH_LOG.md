@@ -391,3 +391,22 @@ Logic from Jdub Trades' video: a 5-minute close outside the 15-minute range, the
 - The gap must come within 5 minutes of the break, or complete with it. That limit and the 2-hour limit on entries are our reading, and the reversal entry is still untested.
 
 **Decision:** Setup B is unchanged.
+
+## The older-price exam: Setups A and B both passed on 2018 to 2023 (29 December 2026)
+Versions and marks: `data_tools/older_test.py`, first locked in 5aa8371, then changed only for the price source and committed in e32044e before the single run. No setup test had used these prices. histdata.com index CFD, not futures; MACRO, news and BOOKMAP not tested. Costs use OANDA's average New York spread of 2024 to 2026 (0.94 points), because this source has none.
+
+| Version | Trades | Winners | Average R (95% range) | Total R | Without best 5 | Worst drop | 2018 to 2023 |
+|---|---|---|---|---|---|---|---|
+| **A original: PASS** | 675 | 322 | 0.055 (-0.03 to 0.13) | 37.4 | 27.4 | 17.4 | 11.1, 6.9, 8.7, 10.5, -9.5, 9.7 |
+| A improved: PASS | 558 | 245 | 0.061 (-0.03 to 0.15) | 34.3 | 24.3 | 20.2 | 11.6, 9.9, 4.4, 17.3, -12.6, 3.6 |
+| **B original: PASS** | 1,223 | 474 | 0.056 (-0.02 to 0.13) | 68.1 | 58.1 | 25.8 | -0.7, 5.2, 9.0, 22.8, 33.8, -2.0 |
+
+- **By the rule written beforehand, A keeps its original rules**: the improved version had the smaller total without its best 5. B goes first when both show up, but their averages are almost equal.
+- **Costs twice as high:** A original 22.8R, B 24.1R, both still positive without their best 5. The real spread in those years is not known.
+- **Nine years together (2018 to 2023 from histdata.com, 2024 to 2026 from OANDA):** A original 1,039 trades, 50.2R, average 0.048 (range -0.02 to 0.11). B 1,878 trades, 115.8R, average 0.062 (range 0.00 to 0.12). The edge is small.
+- **They are not two separate bets.** A and B both traded on 622 of A's 675 days, and their results often moved together (correlation 0.6). Added together they made 105.5R with a worst drop of 28.8R and a profit in all six years, but the bot holds one trade at a time, so it would not collect both.
+- **A is weaker on the second source in recent years.** To 13 November 2026, A original made 5.4R there against 7.7R with OANDA, and A improved 6.4R against 19.7R. Neither was positive there without its best 5. B made 33.3R against 48.2R.
+- Prices left out: days without every New York candle (2023 has only 137 whole days), and 15 days in 2018 when the clock of the files is not certain.
+- Checks: all 2,456 trades matched the rules; a separate calculation gave the same totals; following each trade on 1-minute candles changed none, because no 5-minute candle held both a stop and a target.
+
+**Decision:** A original and B are ready for a demo update, which Jason has not approved yet. These prices are now used and cannot be an exam again.
