@@ -4,6 +4,7 @@ Put the yearly or monthly ASCII M1 zips in data/histdata/ (kept off GitHub). The
 volume or spread, about 20 points below OANDA's level. The files say their clock is New York winter time all year. Day by
 day against OANDA it is London time minus 5 hours instead: it moves on Europe's clock-change dates.
 That was checked for 2019 to 2026. In 2018 the weeks when Europe and New York change clocks apart do not fit it.
+The files of 2010 to 2017 use New York time instead: the jump in movement at the open is at 09:30 in every season.
 """
 import zipfile
 from datetime import datetime, timedelta
@@ -17,7 +18,8 @@ from bot.sessions import UTC, is_trading_day, trade_date, windows
 LONDON, MINUTE, FIVE = ZoneInfo("Europe/London"), timedelta(minutes=1), timedelta(minutes=5)
 
 
-def read_minutes(folder):
+def read_minutes(folder, zone=LONDON, behind=5):
+    """zone and behind: the file's clock is that place's time minus so many hours. 2010 to 2017: NEW_YORK and 0."""
     files, shifts, bars = sorted(Path(folder).glob("*.zip")), {}, []
     if not files:
         raise SafetyError(f"no zip files in {folder}")
@@ -27,8 +29,8 @@ def read_minutes(folder):
             for line in z.read(name).decode("ascii").splitlines():
                 when, o, h, l, c, _ = line.split(";")
                 if when[:11] not in shifts:                                     # one clock lookup for each hour
-                    local = datetime(int(when[:4]), int(when[4:6]), int(when[6:8]), int(when[9:11])) + timedelta(hours=5)
-                    shifts[when[:11]] = local.replace(tzinfo=LONDON).astimezone(UTC)
+                    local = datetime(int(when[:4]), int(when[4:6]), int(when[6:8]), int(when[9:11])) + timedelta(hours=behind)
+                    shifts[when[:11]] = local.replace(tzinfo=zone).astimezone(UTC)
                 bar = Bar(shifts[when[:11]] + timedelta(minutes=int(when[11:13])), float(o), float(h), float(l), float(c), 0)
                 if not 0 < bar.low <= min(bar.open, bar.close) <= max(bar.open, bar.close) <= bar.high:
                     raise SafetyError(f"bad price in {path.name}: {line}")
