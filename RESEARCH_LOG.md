@@ -12,7 +12,7 @@ The names changed twice that day. **This table is the final one.** The sections 
 | dropped | A | C | Opening range breakout with the 1-hour trend | Passed on 2018 to 2026, but **lost on 2010 to 2017** |
 | dropped | B | E | Opening range gap or retest, 5-minute candles | Passed on 2018 to 2026, but **lost on 2010 to 2017** |
 | **Setup C** | | (RSI 2) | S&P 500, daily: buy after RSI(2) closes below 30, sell after it closes above 70, stop 3 average days | Passed on 2004 to 2017 and on 2018 to 2026; in the demo bot from rules v7 |
-| candidate for D | | (DAX London) | DAX: breakout of the range before the London open, with the daily trend | Passed on 2018 to 2023 and 2024 to 2026, but its prices miss 2021, 2022 and most of 2018 and 2023; not in the bot |
+| dropped | | (DAX London) | DAX: breakout of the range before the London open, with the daily trend | Passed on 2018 to 2023 and 2024 to 2026 where prices existed, then **failed its exam on the missing years: -43.0R** |
 | lead | | (Nasdaq range) | Nasdaq: breakout of the 6 hours before the New York open | Passed both periods; competes with A, B and C, so it adds nothing beside them yet |
 | dropped | | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
 | dropped | | (tried as new Setup C) | Doji pullback on 1-minute Heikin Ashi candles | Failed, even before costs |
@@ -600,3 +600,16 @@ Jason's question: which markets suit the strategies, and what time is best for e
 - Nothing suited the Tokyo open, gold, the FTSE 100, the Nikkei, EUR/USD or GBP/USD in either test.
 
 **Decision:** nothing added. The DAX setup is the candidate for Setup E. Next: the missing years from another free source, as a fresh exam, and OANDA's real DAX spread.
+
+## The DAX exam on the missing years: failed, dropped (29 December 2026)
+Rules, years and marks were saved in 71e7fb9 and 65aeae1 before the only run: `data_tools/dax_exam.py`. Free Dukascopy 1-minute prices for 2018 and 2020 to 2023, only on days the earlier tests could not use. The setup was not changed.
+
+| Trades | Winners | Result | Without best 5 | Worst drop | 2018, 2020, 2021, 2022, 2023 |
+|---|---|---|---|---|---|
+| 422 | 154 (36%) | **-43.0R** | -53.0R | 51.0R | -1.4, -7.0, -16.2, -3.5, -15.0 |
+
+- **It lost in every one of the 5 years.** About -0.10R a trade, range -0.22 to 0.02. With higher costs it also lost.
+- Checks: separate code gave the same result. On the 138 days that both price sources have, the opening prices agree and the trades of 2020 to 2023 are the same (32 trades, +11.4R in both), so the prices are not the reason.
+- **Lesson:** the earlier passes rested on the days that happened to have prices. A setup with holes in its prices has to be tested on the holes before it counts.
+
+**Decision:** dropped. There is no candidate for Setup D now.
