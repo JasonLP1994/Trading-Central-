@@ -166,3 +166,15 @@ Rules and pass mark are in `data_tools/setup_a_test.py`, saved in commit ea3590b
 **From the video:** wait for the bounce, a new line for each pattern, take the full measured move, prefer the first one or two patterns, avoid patterns already stretched in the trend's direction. No number is given for the strong move, the line's points or the entry. The trader avoids the New York open and prefers longer charts.
 
 **Decision:** Setup A is not added to the bot. This tests our coded reading on 5-minute bars, not the trader's own judgement. These prices have now been used, so any changed version needs new data to prove itself.
+
+## Setup A on the 1-hour chart: dropped (29 December 2026)
+Rules and mark are in `data_tools/setup_a_hourly.py`, saved in commit a1bc519 before the result was seen. Same OANDA CFD prices. Average all-hours spread 2.02 points, slippage and an estimated 7% a year holding cost included.
+
+| Trades | Winners | Average R | 95% range | Total R | Without best 2 |
+|---|---|---|---|---|---|
+| 27 | 6 | -0.29 | -0.68 to 0.21 | -7.9 | -14.7 |
+
+- It had to make a profit, and still make one without its best 2 trades. It did neither.
+- 27 trades cannot prove the idea is bad, but nothing here supports trading it.
+
+**Decision:** stop working on Setup A with these coded rules. No change to the bot.
