@@ -4,7 +4,7 @@
 
 OANDA's Nasdaq CFD is NOT the NQ/MNQ future. Its volume is OANDA's own activity count, so VWAP is only
 approximate, and it says nothing about Bookmap. The prices stay in memory with an instrument name that
-config/system.json does not know, so they cannot be used for paper trading.
+config/system.json does not know, so they cannot enter the futures paper journal.
 """
 import argparse
 import copy
@@ -27,6 +27,24 @@ LARGEST = 50_000_000           # bytes in one part; a real one is about 2 MB
 WARNING = "> **OANDA CFD, not futures.** A rough check of the price patterns only."
 
 
+def add_candles(candles, found, spreads):
+    """Check OANDA's finished bars and add them at mid price."""
+    for c in candles:
+        if c["complete"] is not True:
+            continue
+        time = datetime.fromtimestamp(float(c["time"]), timezone.utc)
+        o, h, l, close = (float(c["mid"][k]) for k in "ohlc")
+        spread = float(c["ask"]["c"]) - float(c["bid"]["c"])
+        # Written so that NaN and infinity fail too.
+        if not (0 < l <= min(o, close) <= max(o, close) <= h < 1e7 and 0 <= spread < 1e5
+                and 0 <= int(c["volume"]) and time.timestamp() % 300 == 0):
+            raise SafetyError(f"{time}: impossible price, spread, volume or time")
+        bar = Bar(time, o, h, l, close, int(c["volume"]))
+        if found.setdefault(time, bar) != bar:
+            raise SafetyError(f"{time}: two different prices for the same bar")
+        spreads[time] = spread
+
+
 def read(path):
     """(bars at mid price, {time: spread at the bar's close}). Refuses bad data; fills nothing in."""
     found, spreads = {}, {}
@@ -40,20 +58,7 @@ def read(path):
             data = json.loads(z.read(part))
             if (data.get("instrument"), data.get("granularity")) != (NAME, "M5"):
                 raise SafetyError(f"{part.filename} is not 5-minute {NAME}")
-            for c in data["candles"]:
-                if c["complete"] is not True:
-                    continue
-                time = datetime.fromtimestamp(float(c["time"]), timezone.utc)
-                o, h, l, close = (float(c["mid"][k]) for k in "ohlc")
-                spread = float(c["ask"]["c"]) - float(c["bid"]["c"])
-                # Written so that NaN and infinity fail too.
-                if not (0 < l <= min(o, close) <= max(o, close) <= h < 1e7 and 0 <= spread < 1e5
-                        and 0 <= int(c["volume"]) and time.timestamp() % 300 == 0):
-                    raise SafetyError(f"{time}: impossible price, spread, volume or time")
-                bar = Bar(time, o, h, l, close, int(c["volume"]))
-                if found.setdefault(time, bar) != bar:
-                    raise SafetyError(f"{time}: two different prices for the same bar")
-                spreads[time] = spread
+            add_candles(data["candles"], found, spreads)
     if not found:
         raise SafetyError("no finished bars in this zip")
     return [found[t] for t in sorted(found)], spreads

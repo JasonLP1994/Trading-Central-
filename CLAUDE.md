@@ -6,7 +6,8 @@ The goal is education and simulated trading. Jason is a beginner: before each st
 Read before working: `STRATEGY.md` (rules), `RISK_MANAGEMENT.md` (limits), `RESEARCH_LOG.md` (what sources really say), `ROADMAP.md` (what is next).
 
 ## Safety (always wins)
-- **Paper trading only.** Never connect a live account, add a broker connection, or ask for brokerage credentials.
+- **Paper trading only.** Never connect a real-money account, or ask for real-money brokerage credentials.
+- One broker connection is allowed, by Jason's choice (rules v3): `demo/`, to OANDA's **practice** address only, with Jason typing `yes` for each trade. Never add a real-money address, a way to skip that `yes`, or another broker. Claude never runs it, answers its questions, or asks for its key in chat.
 - Never expose API keys. Secrets go in environment variables or the ignored `.env`.
 - Use authorised data sources only. Do not spend money or start a paid plan or trial without Jason's explicit approval.
 - Stop when data is missing, stale or inconsistent. Never fill a gap with a guess.

@@ -1,7 +1,7 @@
 # Trading Lab
 
 Jason's system for studying traders, turning ideas into exact rules, and testing them on simulated money.
-**Paper trading only: nothing here can place a real order.** For education, not financial advice.
+**Pretend money only: nothing here can place a real-money order.** For education, not financial advice.
 
 Markets: Nasdaq 100 futures (NQ, MNQ) first, then S&P 500 (ES, MES).
 
@@ -60,7 +60,7 @@ python3 -m data_tools.databento_history cost --instrument MNQ --start 2024-12-01
 `download` needs `--approve-cost` with the most you agree to spend, and never goes above $25 in one request. It then makes a labelled 5-minute file for `compare`. On your own Mac, put the key in the `DATABENTO_API_KEY` environment variable. Never write it in a file here.
 
 ## Rough test with OANDA practice prices
-OANDA's Nasdaq product is a CFD, **not the NQ/MNQ future**, so this is only a rough check of the price patterns. It can never be used for paper trades.
+OANDA's Nasdaq product is a CFD, **not the NQ/MNQ future**, so this is only a rough check of the price patterns. It never enters the futures paper journal.
 
 1. On your Mac, download prices with a **demo-account** key. Type the key only into the Terminal, never into a chat or a file:
 
@@ -73,6 +73,27 @@ bash data_tools/get_oanda_prices.sh
 ```bash
 python3 -m data_tools.oanda_backtest --data data/YOUR-FILE.zip
 ```
+
+## Demo bot: OANDA practice account, you approve each trade
+Run it yourself in Terminal on your Mac. It connects only to OANDA's practice address. Paste the demo key only when it asks; it is hidden and never saved.
+
+First connect and look, without trading:
+
+```bash
+python3 -m demo.trader check
+```
+
+Then watch the New York session:
+
+```bash
+python3 -m demo.trader run
+```
+
+It asks for your market story and news times, waits for Setup B, shows the checks and plan, and places the trade only if you type `yes` within 4 minutes. It then checks everything again at the current price. OANDA holds the stop and target. The bot closes the trade 5 minutes before the New York close, **but only while it is running**, so keep the Mac on.
+
+Watch it in Terminal, in the OANDA app or website (switched to the demo account), or in `data/demo-journal.jsonl`.
+
+Bookmap shows futures orders, not OANDA's CFD, so BOOKMAP is always NOT TESTED here. Judge these results separately from futures results.
 
 ## A paper-trading day
 1. Write the briefing: `python3 -m bot.main brief --data data/mnq.csv`.
@@ -87,6 +108,7 @@ python3 -m data_tools.oanda_backtest --data data/YOUR-FILE.zip
 |---|---|
 | `bot/` | sessions, data checks, indicators, regime, setups, checklist, risk, simulated orders |
 | `backtesting/` | the replay engine and performance measures |
+| `demo/` | the OANDA practice bot |
 | `data_tools/` | the Databento cost check and download, and the OANDA practice prices |
 | `config/` | settings, holiday calendar, approved rule version and change history |
 | `dashboard/` | the private web page |

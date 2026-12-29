@@ -31,9 +31,10 @@ briefing and AI commentary: for reading only, with no path to an order
 3. **Little RZY:** add the strong first move, structure count and Bollinger location, then check it on marked examples.
 4. **Setup B:** measure how often it trades on real prices, compare the target choices, then test 1-minute bars separately.
    Add automatic range drawing (playbook page 7).
-5. **Forward paper trading:** build towards 100 simulated trades per setup, with notes.
-6. **Contract rolls:** Databento files leave out the bar where the contract changes, so that day is not traded. Other sources still need this.
-7. **Briefing:** automatic economic calendar from an authorised source.
-8. **Later:** seasonality study, daily structure, Fabio's ideas, ES/MES, combining setups.
+5. **OANDA demo bot:** built and tested against a pretend server; first real demo connection still to do. Its results are CFD results, not futures results.
+6. **Forward paper trading:** build towards 100 simulated trades per setup, with notes.
+7. **Contract rolls:** Databento files leave out the bar where the contract changes, so that day is not traded. Other sources still need this.
+8. **Briefing:** automatic economic calendar from an authorised source.
+9. **Later:** seasonality study, daily structure, Fabio's ideas, ES/MES, combining setups.
 
 Real-money trading is not on this roadmap.
