@@ -2,13 +2,14 @@
 
 Written on 29 December 2026 BEFORE any result on these prices was seen. The setup is not changed at all: data_tools/
 sessions_test.py, "Break", "2R", "trend", at the London open. One version, one run.
-Prices: Dukascopy, 1-minute bids, for 2018, 2021, 2022 and 2023, in which histdata.com has almost no early-morning DAX.
-Only days that the first test could not use are examined. That test had 6 usable days in 2018 and 18 in 2023.
+Prices: Dukascopy, 1-minute bids, for 2018 and 2020 to 2023, in which histdata.com has almost no early-morning DAX.
+Only days that the first test could not use are examined. That test had 6 usable days in 2018, 115 in 2020 (none after June) and 18 in 2023.
+The second half of 2020 was added on 29 December 2026, still before any result, once its gap was noticed.
 The daily trend needs 20 earlier days, so each block of years starts with about a month without trades.
 Costs: the same assumed share of the price as before. 1.5, 2 and 3 times are printed as information.
 
 To pass, all four marks again: 100 trades, a profit after costs, a profit without the best 5, a profit in more than half
-of the years. With 4 years that means at least 3 of them.
+of the years. With 5 years that means at least 3 of them.
 Before the exam, --compare checks both sources on 30 days that both have: the clock and the prices have to agree.
 """
 import argparse
@@ -25,7 +26,7 @@ from data_tools.older_test import marks
 from data_tools.setup_a_test import summary
 
 VERSION, OPEN = ("Break", "2R", "trend"), "London"
-BLOCKS = ((2018, 2018), (2021, 2023))
+BLOCKS = ((2018, 2018), (2020, 2023))
 
 
 def usable(bars):
