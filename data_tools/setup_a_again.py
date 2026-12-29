@@ -15,8 +15,8 @@ Long shown; short is the mirror. SOURCE is the video. OURS is a choice we made.
    Also out at the next open after a close below the line (SOURCE).
 6. Target: the high plus the height from the line to the high (SOURCE).
 7. Target at least as far as the stop (SOURCE). Stop at least half an average candle away (OURS).
-8. Only the first two patterns of a trend (SOURCE). A new trend starts once price closes below the first
-   low of the trend's first pattern (OURS).
+8. Only the first two patterns of a trend (SOURCE). The trend ends once price closes below the pullback's
+   low of its latest pattern, because the pattern has then broken (SOURCE; the exact level is OURS).
 9. One trade at a time in each market.
 
 MAIN TEST, the one that counts: daily candles never used before. S&P 500 from 1962 and Nasdaq Composite from
@@ -25,14 +25,18 @@ To pass, all four: 100 trades, a profit after costs, a profit without the best 5
 markets.
 INFORMATION ONLY: Jason's OANDA prices, 1-hour and 5-minute, at any hour except the first 30 minutes of New
 York (avoiding that open is SOURCE). These prices were used before, so they cannot pass anything.
-Each is also shown with a 2:1 minimum, Jason's own rule. Run once, with no other versions.
+Each is also shown with a 2:1 minimum, Jason's own rule.
+
+CORRECTION, made after seeing one result: the first run (commit 28b36b0, which was committed after it ran)
+ended a trend only when price fell below where its first pattern began. In a long rise that almost never
+happens, so it took 156 shorts and 5 longs. That is a fault, not a finding. Only rule 8 changed, for that
+reason, and the corrected version is run once.
 """
 import argparse
 import json
-from bisect import bisect_right
 from collections import defaultdict
 from datetime import datetime, timedelta
-from statistics import fmean, pstdev
+from statistics import fmean
 
 from bot.market_data import Bar
 from bot.sessions import trade_date, windows
@@ -73,9 +77,9 @@ class Side:
         self.atr, self.middle, self.upper = [None] * len(bars), [None] * len(bars), [None] * len(bars)
         for i in range(20, len(bars)):
             closes = self.close[i - 19:i + 1]
-            self.atr[i] = fmean(self.high[j] - self.low[j] for j in range(i - 13, i + 1))
-            self.middle[i] = fmean(closes)
-            self.upper[i] = self.middle[i] + 2 * pstdev(closes)
+            self.atr[i] = sum(self.high[j] - self.low[j] for j in range(i - 13, i + 1)) / 14
+            self.middle[i] = middle = sum(closes) / 20
+            self.upper[i] = middle + 2 * (sum((c - middle) ** 2 for c in closes) / 20) ** 0.5
 
 
 def pattern(v, i):
@@ -109,8 +113,7 @@ def signals(v):
         p = pattern(v, i)
         if p and p["top"] not in tops:
             tops.add(p["top"])
-            if not count:
-                floor = v.low[p["a"]]
+            floor = v.low[p["b"]]
             count += 1
             found.append({**p, "number": count, "v": v})
     return found

@@ -61,6 +61,16 @@ class SetupAAgainTests(unittest.TestCase):
                          [(p["i"], p["stop"], p["target"], p["number"]) for p in whole if p["i"] <= i])
         self.assertEqual(a.replay(five, a.trades(five, self.cost)), 0)
 
+    def test_a_broken_pattern_ends_the_trend(self):
+        v = a.Side(a.hourly(prices(26)) + [], 1)
+        found, both = a.signals(v), a.signals(a.Side(prices(26), 1))
+        self.assertGreater(len(found), 1)
+        for v, found in ((v, found), (a.Side(prices(26), 1), both)):
+            for old, new in zip(found, found[1:]):
+                broke = any(v.close[j] < v.low[old["b"]] for j in range(old["i"] + 1, new["i"] + 1))
+                self.assertEqual(new["number"], 1 if broke else old["number"] + 1)
+        self.assertGreater(sum(p["number"] <= 2 for p in both), len(both) / 2)   # rising markets are not locked out
+
     def test_marks(self):
         t = lambda *r: [{"r": x} for x in r]
         good = t(*[2, -1] * 30)
