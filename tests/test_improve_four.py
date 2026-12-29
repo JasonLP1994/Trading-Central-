@@ -53,6 +53,13 @@ class ImproveFourTests(unittest.TestCase):
             for v in g.VERSIONS["C"]:
                 self.assertLessEqual({s[1] for s in full[d]["C", v]}, {s[1] for s in full[d]["C", ("all", 360, v[2])]})
 
+    def test_the_mixes(self):
+        self.assertEqual(g.with_trend(""), g.ORIGINAL)
+        self.assertEqual([n for n in "ABCD" if g.with_trend("AC")[n] != g.ORIGINAL[n]], ["A", "C"])
+        self.assertTrue(all(g.TREND[n] in g.VERSIONS[n] for n in "ABC"))
+        a, b = ({"total": x, "without best 5": x - 5, "drop": y} for x, y in ((9, 3), (8, 3)))
+        self.assertEqual((g.mix_is_better(a, b), g.mix_is_better(b, a), g.mix_is_better({**a, "drop": 4}, b)), (True, False, False))
+
     def test_ways_out_by_hand(self):
         c = day(101, 102, 103, 104, 110, 112, 111, 109, 108, 107, 106, 100, 99, 98)
         # in at 104 (candle 4), stop 90: 14 at risk, 2R is 132. The look after candle 12 is below the day's average

@@ -22,6 +22,19 @@ Stage 2, the exam (November 2010 to 2017), one run. Setups A, B and C have never
 its exam is weaker and it must also pass with costs at 1.5 times. A change is adopted only if all of these are true:
 1. it passes the four marks; 2. it beats the original in total and without the best 5; 3. the whole bot (order B, A, C, D,
 3 trades a day, one at a time) does not make less with it than with the original.
+
+RESULT of stage 1: no candidate, so by the rule above every setup stays as it is and there is no exam of single changes.
+
+Second question, written on 29 December 2026 AFTER stage 1 and before any whole-bot result with a filter or any exam result.
+Stage 1 suggested it: with the daily trend, A and B made about as much from half the trades. One trade at a time and 3 a
+day, so leaving out weak trades can help the others. That cannot be seen in one setup alone.
+- Stage 3, practice (--bots): the filter "with the daily trend" on every mix of A, B and C, nothing else changed (7 mixes).
+  D is left out: its trades go against the move, and the filter was already tried in crt_improve.py. A mix is a candidate
+  only if the whole bot makes more than the original bot, without the best 5 too, in both periods, with no larger worst
+  drop in either. Among those: the largest total without the best 5.
+- Stage 4, the exam (--exam), one run on 2010 to 2017 with that one mix. Adopted only if the whole bot (1) passes the four
+  marks, (2) makes more than the original bot, also without the best 5, (3) has no larger worst drop, and (4) each
+  filtered setup alone makes more per trade than its original. Otherwise the originals stay. No other mix may be tried.
 The index was far lower then, so costs and the 4 ticks are the same share of the price as at 15,000, as in Setup D's exam.
 """
 import argparse
@@ -50,7 +63,9 @@ VERSIONS = {"A": list(product(("all", "trend", "narrow"), ("2R", "average", "bot
             "C": list(product(("all", "trend"), (360, 210), ("area", "average"))),
             "D": list(product(("any", "strong"), (60, 120), (1, 0.75)))}
 VERSIONS["B"] = VERSIONS["A"]
-CHOSEN = None                                                    # written down after stage 1, before stage 2
+TREND = {"A": ("trend", "2R"), "B": ("trend", "2R"), "C": ("trend", 360, "area")}
+MIXES = ("A", "B", "C", "AB", "AC", "BC", "ABC")
+CHOSEN = None                                                    # the mix, written down after stage 3, before stage 4
 
 
 class _Until:
@@ -211,6 +226,14 @@ def better(new, old):
     return new["total"] > old["total"] and new["without best 5"] > old["without best 5"]
 
 
+def with_trend(mix):
+    return {**ORIGINAL, **{name: TREND[name] for name in mix}}
+
+
+def mix_is_better(new, old):
+    return better(new, old) and new["drop"] <= old["drop"]
+
+
 def line(name, s):
     return (f"{name:36}{s['trades']:5} trades {s['winners'] / max(1, s['trades']):4.0%} {s['total']:+7.1f}R no best 5 "
             f"{s['without best 5']:+7.1f}R drop {s['drop']:5.1f}")
@@ -219,11 +242,20 @@ def line(name, s):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Improve Setups A to D")
     parser.add_argument("--exam", action="store_true", help="stage 2, once")
+    parser.add_argument("--bots", action="store_true", help="stage 3")
     args = parser.parse_args(argv)
     if not args.exam:
         with ProcessPoolExecutor(2) as pool:
             old, new = pool.map(load, [("data/histdata-older", False, "*.zip", 1), ("data/histdata", False, "*.zip", 1)])
         print("PRACTICE, already seen. Left: 2018 to 2023. Right: 2024 to 2026.")
+        if args.bots:
+            table = {m: [score(bot(p, with_trend(m))) for p in (old, new)] for m in ("",) + MIXES}
+            ready = [m for m in MIXES if all(mix_is_better(s, b) for s, b in zip(table[m], table[""]))]
+            print("For the exam:", max(ready, key=lambda m: sum(s["without best 5"] for s in table[m])) if ready else "none")
+            for m, two in table.items():
+                print(line(f"daily trend on {m or 'nothing'}", two[0]) + " |" + line("", two[1])[36:] + (" *" if m in ready else ""),
+                      *({y: round(x, 1) for y, x in s["years"].items()} for s in two))
+            return
         for name in "ABCD":
             table = {v: [score(bot(p, {name: v})) for p in (old, new)] for v in VERSIONS[name]}
             base = table[ORIGINAL[name]]
@@ -236,32 +268,23 @@ def main(argv=None):
         print(line("", score(bot(old, ORIGINAL))) + " |" + line("", score(bot(new, ORIGINAL)))[36:])
         return
     if CHOSEN is None:
-        parser.exit(2, "STOPPED: run stage 1 first and write down its choices\n")
-    with ProcessPoolExecutor(3) as pool:
-        days, dearer, twice = pool.map(load, [("data/histdata-exam", True, "*.zip", x) for x in (1, 1.5, 2)])
-    print("EXAM, 2010 to 2017.")
-    base = score(bot(days, ORIGINAL))
-    print(line("Whole bot, originals", base), {y: round(x, 1) for y, x in base["years"].items()})
-    adopted = dict(ORIGINAL)
+        parser.exit(2, "STOPPED: run stage 3 first and write down its choice\n")
+    with ProcessPoolExecutor(2) as pool:
+        days, twice = pool.map(load, [("data/histdata-exam", True, "*.zip", x) for x in (1, 2)])
+    print(f"EXAM, 2010 to 2017, {len(days)} days. The daily trend on {CHOSEN}.")
+    years, each = lambda s: {y: round(x, 1) for y, x in s["years"].items()}, {}
     for name in "ABCD":
-        first = score(bot(days, {name: ORIGINAL[name]}))
-        print("\n" + line(f"{name} original", first), "PASS" if all(marks(first).values()) else "FAIL",
-              f"| costs x2 {score(bot(twice, {name: ORIGINAL[name]}))['total']:+.1f}R", {y: round(x, 1) for y, x in first["years"].items()})
-        if name not in CHOSEN:
-            continue
-        v = CHOSEN[name]
-        s, whole = score(bot(days, {name: v})), score(bot(days, {**ORIGINAL, name: v}))
-        checks = {"four marks": all(marks(s).values()), "beats the original": better(s, first),
-                  "bot not worse": whole["total"] >= base["total"]}
-        if name == "D":
-            checks["costs x1.5"] = all(marks(score(bot(dearer, {name: v}))).values())
-        print(line(f"{name} {v}", s), "ADOPT" if all(checks.values()) else "KEEP THE ORIGINAL", checks,
-              f"| costs x2 {score(bot(twice, {name: v}))['total']:+.1f}R", {y: round(x, 1) for y, x in s["years"].items()})
-        if all(checks.values()):
-            adopted[name] = v
-    if adopted != ORIGINAL:
-        final = score(bot(days, adopted))
-        print("\n" + line("Whole bot, with what was adopted", final), {y: round(x, 1) for y, x in final["years"].items()})
+        for v in (ORIGINAL[name],) + ((TREND[name],) if name in CHOSEN else ()):
+            s = each[name, v] = score(bot(days, {name: v}))
+            print(line(f"{name} {v}", s), "PASS" if all(marks(s).values()) else "FAIL",
+                  f"| costs x2 {score(bot(twice, {name: v}))['total']:+.1f}R", years(s))
+    base, new = score(bot(days, ORIGINAL)), score(bot(days, with_trend(CHOSEN)))
+    for name, s, v in (("Whole bot, originals", base, ORIGINAL), ("Whole bot, with the daily trend", new, with_trend(CHOSEN))):
+        print(line(name, s), "PASS" if all(marks(s).values()) else "FAIL", f"| costs x2 {score(bot(twice, v))['total']:+.1f}R", years(s))
+    average = lambda name, v: each[name, v]["total"] / max(1, each[name, v]["trades"])
+    checks = {"four marks": all(marks(new).values()), "makes more": better(new, base), "drop not larger": new["drop"] <= base["drop"],
+              "more per trade": all(average(n, TREND[n]) > average(n, ORIGINAL[n]) for n in CHOSEN)}
+    print("ADOPT" if all(checks.values()) else "KEEP THE ORIGINALS", checks)
 
 
 if __name__ == "__main__":
