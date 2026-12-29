@@ -191,3 +191,25 @@ Rules and marks are in `data_tools/setup_c_test.py`, saved in commit c63a1bf bef
 - It is the fourth idea tried on these prices, so a narrow pass is weaker evidence than it looks.
 
 **Decision:** Jason chose a demo trial (rules v5), approving each trade. The demo version chose the same trade on 363 of the 364 tested ones. The rules must not be tuned on these prices.
+
+## Setup A again, closer to the video: failed (29 December 2026)
+Jason asked for a second test, using the trader's logic rather than his own rules. Rules and marks: `data_tools/setup_a_again.py`. In 67 of the first version's 106 trades the high came after both points of the line. In the video it sits between them.
+
+Main test, daily candles not used before: S&P 500 from 1962 and Nasdaq Composite from 1985, 1:1 minimum, 0.05% cost for each fill.
+
+| Prices | Trades | Winners | Average R | 95% range | Total R | Without best 5 |
+|---|---|---|---|---|---|---|
+| **Both, daily (counts)** | 595 | 158 | 0.03 | -0.12 to 0.18 | 17.3 | -28.5 |
+| S&P 500 | 353 | 89 | -0.02 | -0.20 to 0.16 | -6.0 | -45.1 |
+| Nasdaq | 242 | 69 | 0.10 | -0.13 to 0.34 | 23.2 | -20.5 |
+| OANDA 1-hour (information) | 334 | 73 | -0.11 | -0.28 to 0.06 | -37.4 | -75.3 |
+| OANDA 5-minute (information) | 4290 | 1077 | -0.08 | -0.13 to -0.03 | -336.5 | -422.2 |
+
+- **Failed two of four marks:** no profit without the best 5 trades, and no profit in both markets.
+- Daily longs made 58.8R and shorts lost 41.5R, in markets that rose for decades. Keeping only the longs now would be choosing after seeing the answer.
+- A 2:1 minimum was no better on any prices.
+- **This was the second run.** The first was started before its rules were committed (28b36b0), and a faulty trend count let through 156 shorts and 5 longs. It also failed (-29.7R). Only that count was corrected, in b886252, before this run.
+- Every trade agreed with the raw candles. Daily prices came from Yahoo Finance. The two indices often move together, early S&P opening prices mostly repeat the previous close, and daily holding costs and dividends are left out.
+- Not tested: the trader's eye, news, a longer-chart trend check, or buying a crash low at a falling pattern's target.
+
+**Decision:** not added to the bot.
