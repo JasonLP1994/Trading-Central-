@@ -10,7 +10,7 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 | **Setup A** | C | Opening range breakout with the 1-hour trend, original rules | Passed, also on 2018 to 2023; in the demo bot as the old Setup C |
 | **Setup B** | E | Opening range gap or retest, 5-minute candles | Passed, also on 2018 to 2023; not in the bot yet |
 | **Setup C** | (noise area) | Intraday momentum out of the noise area, main version | Passed on 2018 to 2023 and on 2024 to 2026; not in the bot yet |
-| **Setup D** | (CRT) | Candle range theory; best version so far: 1-hour candles on quiet days | Not proven: failed as in the video; the quiet-day version only broke even on 2018 to 2023; not in the bot |
+| **Setup D** | (CRT) | Candle range theory, improved: 1-hour candles, quiet days, liquidity sweep, out after candle 3 | Passed on practice prices, and narrowly on unseen 2010 to 2017 prices; not in the bot yet |
 | dropped | (was Setup C for a few hours) | 9 a.m. model, entries by 10:00 New York time | Not proven: its 2026 profit came from the last six weeks and did not repeat on a second price source; not in the bot |
 | dropped | (tried as new Setup C) | Doji pullback on 1-minute Heikin Ashi candles | Failed, even before costs |
 | dropped | (tried as new Setup C) | Sweep into a zone | Failed |
@@ -475,3 +475,27 @@ Logic from Nitro Trades' TikTok video "How to trade CRT correctly", from Jason's
 - Checks: a separate calculation gave the same totals for both versions, with no faults in the setups, entries or quiet rule.
 
 **Decision:** keeps the name Setup D, but stays out of the bot until a version passes on prices it has not seen. A fair next step is the unused 2010 to 2017 prices or new days from now on, without changing the rules first.
+
+## Setup D improved: passed the 2010 to 2017 exam, narrowly (29 December 2026)
+Rules, 24 versions, the way to choose and the exam: `data_tools/crt_improve.py`, committed in e81b943 before any result. The chosen version was written down in aa387da before the exam. One exam, one run.
+
+**The rules now.** 1-hour candles, one trade a day. Candle 2 breaks one side of candle 1 and closes back inside. It is also a liquidity sweep: candle 2 goes beyond every price since 3 hours before New York opens. Price is still inside Setup C's noise area. Enter when candle 2 closes; stop 4 ticks beyond candle 2; target the other side of candle 1; out when candle 3 ends.
+**What changed:** the entry no longer waits for candle 2 to break, the sweep is required (the video's own advice), and a trade that has not worked by the end of candle 3 is closed.
+
+| Prices | Trades | Winners | Total R | Without best 5 | Worst drop | By year |
+|---|---|---|---|---|---|---|
+| Practice 2018 to 2023 | 591 | 58% | 49.9 | 31.5 | 16.2 | 17.6, 15.6, 17.2, -11.1, 10.4, 0.2 |
+| Practice 2024 to 13 November 2026 | 321 | 57% | 47.9 | 30.0 | 7.8 | 9.1, 12.7, 26.1 |
+| **Exam, November 2010 to 2017: PASS** | 710 | 54% | 16.2 | **0.3** | 16.5 | 1.1, -3.1, 3.3, -1.1, 7.3, 4.2, -2.0, 6.6 |
+
+- **It is a narrow pass.** Average 0.023R a trade in the exam, 95% range -0.038 to 0.083, so luck is not ruled out. Expect something nearer the exam than the practice numbers, which helped to choose it.
+- The exam multiplies each day's prices to open at 15,000, so costs weigh as in 2018 to 2026. This was decided before the run. With the real, much lower prices of those years it lost 6.1R over 190 trades.
+- **Costs matter:** in the exam, 1.5 times the costs leave 3.3R and twice the costs lose 16.2R.
+- In the exam, buys lost 1.4R and sells made 17.6R. On practice prices both made a profit.
+- 11 of 24 versions passed both practice periods; the start version did not.
+- **It suits the others.** On practice prices it made 41.1R on Setup A's losing days, 71.8R on B's and 58.0R on C's. Correlations -0.18, -0.01 and 0.01.
+- Checks: a second program written from the rules gave the same result on every trade, in both practice periods and the exam. The clock of the 2010 to 2017 files is New York time, seen from the jump in movement at 09:30 in every season.
+- The usual win is below 2 times the risk, which is not the playbook's minimum. Jason asked not to be strict on that while looking for setups that work.
+- The 2010 to 2017 prices are now used for Setup D. They are still unseen for A, B and C.
+
+**Decision:** passed its marks; waiting for Jason before it goes into the demo bot.
