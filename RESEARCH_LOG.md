@@ -9,6 +9,7 @@ Jason dropped three setups and renamed the two that passed. Everything below, th
 |---|---|---|---|
 | **Setup A** | C | Opening range breakout with the 1-hour trend | Passed narrowly; in the demo bot |
 | **Setup B** | E | Opening range gap or retest | Passed on used prices; not in the bot |
+| dropped | (tried as new Setup C) | Sweep into a zone | Failed |
 | dropped | A | Little RZY | Failed |
 | dropped | B | Sweep and reversal | Too few trades; still on in the demo bot until its next update |
 | dropped | D | Overnight hold | Failed |
@@ -259,3 +260,19 @@ Logic from Jdub Trades' video "This 1 Minute Scalping Strategy Works Everyday", 
 - **Overlap with C, seen afterwards:** both traded on 331 of C's 364 days, on the same side 291 times. On those days E made -26.8R, and 74.5R on the rest. Added together they made 60.6R with a worse drop, 31.9R, and the bot's limit of one Nasdaq trade at a time would stop many of the pairs. Choosing days from this now would be choosing after seeing the answer.
 
 **Decision:** candidate only, not added to the bot. Next: the same rules on older prices.
+
+## Sweep into a zone, tried as the new Setup C: failed (29 December 2026)
+Logic from Tradexsayan's Short "ICT 15 Minute Trading Strategy", from Jason's recording. Rules and marks: `data_tools/zone_sweep_test.py`, committed in 1b5e78e before the single run. OANDA CFD, not futures; MACRO, news and BOOKMAP not tested.
+
+| Trades | Winners | Average R | 95% range | Total R | Without best 5 | Worst drop |
+|---|---|---|---|---|---|---|
+| 391 | 126 | -0.03 | -0.18 to 0.13 | -12.2 | -46.9 | 64.9 |
+
+- **Failed two of four marks:** no profit after costs, and none without the best 5. By year: 11.9R, -29.1R, 4.9R. Longs -9.1R, shorts -3.1R.
+- Before costs it made about 14R, so there was little to pay costs with.
+- The Short is 20 seconds long and gives no hours, swing size or time limit, so rules 7 to 12 are our choices. Another reading of it could give a different result.
+- **Drawing check afterwards:** in 83 trades the broken swing was not the furthest point of its move, which is looser than the video. The 308 others made -12.8R, so this does not explain the failure. This is a split of the same run, not a new test.
+- New York entries made 2.4R (111 trades), entries before New York -14.6R (280). Keeping only New York now would be choosing after seeing the answer.
+- Every trade agreed with the raw candles, and a separate check of each pattern against the rules found no faults.
+
+**Decision:** not added to the bot. Setup C is still open.
