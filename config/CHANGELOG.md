@@ -11,3 +11,5 @@
 - **v5** (2026-12-29): Jason asked (29 Dec 2026): the OANDA demo bot also offers Setup C, the opening range breakout, with the rules tested in data_tools/setup_c_test.py. Its past profit was tiny and unproven. Demo only: futures backtests and paper trading do not use it. Setup B, the risk limits and Jason's yes for every trade are unchanged
 
 - **v6** (2026-12-29): Jason asked (29 Dec 2026): the OANDA demo bot may place its trades by itself on days when he types auto. Any other answer keeps his yes for each trade. Practice account only; setups, stops, targets, risk limits, news block and daily market story are unchanged
+
+- **v7** (2026-12-30): I approve Setups A, B and C, the bot screen, and no daily questions on my demo account (approved by Jason on his Mac, 30 December 2026)

@@ -31,10 +31,12 @@ briefing and AI commentary: for reading only, with no path to an order
 3. **Little RZY:** add the strong first move, structure count and Bollinger location, then check it on marked examples.
 4. **Setup B:** measure how often it trades on real prices, compare the target choices, then test 1-minute bars separately.
    Add automatic range drawing (playbook page 7).
-5. **OANDA demo bot:** version 7 trades Setup A (momentum), Setup B (candle range theory) and, on the S&P 500, Setup C (RSI(2)) (`demo/setups.py`). It waits for Jason's approval of the new rules on the Mac. Its results are CFD results, not futures results.
+5. **OANDA demo bot:** version 7 trades Setup A (momentum), Setup B (candle range theory) and, on the S&P 500, Setup C (RSI(2)) (`demo/setups.py`). Jason approved these rules on his Mac on 30 December 2026. Its results are CFD results, not futures results.
 6. **Forward paper trading:** build towards 100 simulated trades per setup, with notes.
 7. **Contract rolls:** Databento files leave out the bar where the contract changes, so that day is not traded. Other sources still need this.
 8. **Briefing:** automatic economic calendar from an authorised source.
 9. **Later:** seasonality study, daily structure, Fabio's ideas, ES/MES, combining setups.
 
 Real-money trading is not on this roadmap.
+
+Small fix for the next rules version (not worth a new approval by itself): `demo/screen.py` starts `looked` and `charted` at 0, so on a computer that started less than a minute ago the charts appear up to a minute late, and `tests/test_screen.py` can fail once. Start them at minus infinity.
